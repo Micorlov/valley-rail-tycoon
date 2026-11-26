@@ -122,9 +122,12 @@ namespace ValleyRail
             menu.gameObject.SetActive(false);
             BuildFade();
         }
+        /// <summary>Screen pixels the bottom ad banner covers (0 without one). It sits on the bottom safe-area inset, so the UI ends above both.</summary>
+        public static float BannerPixels;
         void SafeArea()
         {
             var area = Screen.safeArea;
+            area.yMin += BannerPixels;
             safe.anchorMin = area.position / new Vector2(Screen.width, Screen.height);
             safe.anchorMax = (area.position + area.size) / new Vector2(Screen.width, Screen.height);
             safe.offsetMin = safe.offsetMax = Vector2.zero;
@@ -484,9 +487,20 @@ namespace ValleyRail
             autoSave.GetComponent<Button>().interactable = app.HasSave(true);
             Button(menuBody, "SETTINGS", ShowSettings, new Vector2(40, y), new Vector2(520, 96));
             y -= step;
+            var ads = app.GetComponent<GameAds>();
+            if (!start && ads != null && ads.RewardedReady)
+            {
+                Button(menuBody, $"WATCH AN AD: +${GameAds.RewardMoney:N0}", () => ads.ShowRewarded(() =>
+                {
+                    EconomyService.Credit(app.Game.World, GameAds.RewardMoney, false);
+                    if (app.MenuOpen && !RecoveryOpen && !SettingsOpen)
+                        ShowMenu(false, $"Thanks! ${GameAds.RewardMoney:N0} added to your railway.");
+                }), new Vector2(40, y), new Vector2(520, 96));
+                y -= step;
+            }
             if (!start)
             {
-                Button(menuBody, "RETURN TO TITLE", app.Title, new Vector2(40, y), new Vector2(520, 96));
+                Button(menuBody, "RETURN TO TITLE", () => { app.Title(); app.GetComponent<GameAds>()?.GameFinished(); }, new Vector2(40, y), new Vector2(520, 96));
                 y -= step;
             }
             else if (DesktopControls.IsDesktop)
