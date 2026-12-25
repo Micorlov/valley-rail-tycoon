@@ -36,11 +36,19 @@ namespace ValleyRail
         {
             get; private set;
         }
+        public AdService Ads
+        {
+            get; private set;
+        }
+        public ReminderService Reminders
+        {
+            get; private set;
+        }
         public bool InMenu
         {
             get; private set;
         }
-        public bool MenuOpen; public bool SoundEnabled { get; private set; } = true; public bool MusicEnabled { get; private set; } = true; public bool HintsEnabled { get; private set; } = true;
+        public bool MenuOpen; public bool SoundEnabled { get; private set; } = true; public bool MusicEnabled { get; private set; } = true; public bool HintsEnabled { get; private set; } = true; public bool RemindersEnabled { get; private set; } = true;
         /// <summary>Current guided-step line for the HUD, or null when the guide is finished or hints are switched off.</summary>
         public string TutorialText => HintsEnabled && Game != null ? Tutorial.Text(Game.World) : null;
         string notice = "Build tracks between the mine and power plant through the southern bridge site.";
@@ -48,7 +56,15 @@ namespace ValleyRail
         public string Notice
         {
             get => notice;
-            set { notice = value; NoticeVersion++; }
+            set { notice = value; NoticeVersion++; NoticeSpot = null; }
+        }
+        /// <summary>The map cell the latest notice is about, when it names one (a boom, a tip): tapping the notice shows it.</summary>
+        public Cell? NoticeSpot { get; private set; }
+        /// <summary>A notice about a place on the map; tapping it while it shows takes the camera there.</summary>
+        public void Point(string message, Cell at)
+        {
+            Notice = message + " Tap here to see it.";
+            NoticeSpot = at;
         }
         public int NoticeVersion { get; private set; }
         readonly SimulationClock clock = new SimulationClock(); SaveService saves; Balance balance; Cell? anchor; Cell? lastEnd; BuildPlan preview; int bridgeChoice = -1; float autosave, hud; long savedTick = -1; int savedRevision = -1, shownCityRevision = -1; bool dirty;
@@ -60,11 +76,27 @@ namespace ValleyRail
         {
             if (Application.isBatchMode)
                 return;
+            // Android's first launch: nothing is built (and no ad consent or ad starts) until the terms are accepted.
+            if (Application.platform == RuntimePlatform.Android && !AcceptGate.Accepted)
+            {
+                AcceptGate.Show(Create);
+                return;
+            }
+            Create();
+        }
+        static void Create()
+        {
             if (!FindFirstObjectByType<GameBootstrap>())
                 new GameObject("Game Bootstrap").AddComponent<GameBootstrap>();
         }
         void Awake()
         {
+            // The scene carries its own bootstrap: it steps aside until ACCEPT, then StartGame's gate creates a fresh one.
+            if (Application.platform == RuntimePlatform.Android && !AcceptGate.Accepted)
+            {
+                Destroy(gameObject);
+                return;
+            }
             if (active && active != this)
             {
                 Destroy(gameObject);
@@ -84,6 +116,7 @@ namespace ValleyRail
             SoundEnabled = PlayerPrefs.GetInt("sound", 1) == 1;
             MusicEnabled = PlayerPrefs.GetInt("music", 1) == 1;
             HintsEnabled = PlayerPrefs.GetInt("hints", 1) == 1;
+            RemindersEnabled = PlayerPrefs.GetInt("reminders", 1) == 1;
             audioSource = gameObject.AddComponent<AudioSource>();
             click = AudioClip.Create("Soft UI click", 1600, 1, 16000, false);
             float[] data = new float[1600];
@@ -93,6 +126,10 @@ namespace ValleyRail
             gameObject.AddComponent<ThemeMusic>().app = this;
             Sfx = gameObject.AddComponent<SoundEffects>();
             Sfx.app = this;
+            Ads = gameObject.AddComponent<AdService>();
+            Ads.app = this;
+            Reminders = gameObject.AddComponent<ReminderService>();
+            Reminders.app = this;
             BuildSession(WorldState.New(balance));
             Title();
         }
@@ -105,6 +142,12 @@ namespace ValleyRail
             }
             Game = new GameSession(state, balance);
             tickAction = Game.Step;
+            tipsShown.Clear();
+            sessionIncome = state.totalIncome;
+            sessionStep = state.tutorialStep;
+            shownMilestone = -1;
+            badgesShown = null;
+            NoticeSpot = null;
             clock.Reset();
             anchor = lastEnd = null;
             bridgeChoice = -1;
@@ -168,6 +211,9 @@ namespace ValleyRail
                     Notice = CityNews(news, out var city);
                     if (city != null && (news.kind == Notification.LevelChanged || news.kind == Notification.CityFounded))
                         Sfx.World(SoundCue.TownLevelUp, city.center);
+                    // Small Town and up are milestones worth a banner; the first village steps come too often for one.
+                    if (city != null && news.kind == Notification.LevelChanged && news.value >= (int)CityLevel.SmallTown)
+                        UI.Celebrate(city.name.ToUpperInvariant() + " GREW!", $"Now a {CityBalance.LevelNames[news.value]} · {city.population:N0} people");
                 }
                 // Towns change on their own; player actions refresh through Perform, simulation changes refresh here.
                 if (Game.World.cityRevision != shownCityRevision)
@@ -194,16 +240,214 @@ namespace ValleyRail
                 hud = 0;
                 if (!InMenu)
                 {
-                    int reward = Tutorial.Advance(Game.World);
+                    int before = Game.World.tutorialStep;
+                    int reward = Tutorial.Advance(Game.World, out int met);
+                    // The first delivery ends the guided steps: the railway is in business, which deserves its own moment.
+                    if (before > 0 && before < Tutorial.FirstGoal && Game.World.tutorialStep >= Tutorial.FirstGoal)
+                    {
+                        Sfx.Reward(SoundCue.GoalComplete);
+                        UI.Celebrate("FIRST DELIVERY!", "Your railway is in business");
+                        // This banner is the "First delivery" achievement's; it is not shown twice.
+                        if (badgesShown != null)
+                            badgesShown[0] = true;
+                    }
+                    // A goal passed by after its patience (Tutorial.Patience): say so, so the new goal is not a surprise.
+                    if (reward == 0 && before >= Tutorial.FirstGoal && before < Tutorial.EndlessGoal && Game.World.tutorialStep > before)
+                        Notice = $"New goal: \"{Tutorial.Name(before)}\" waited an hour and has been passed by (no reward).";
                     if (reward > 0)
                     {
-                        Notice = $"Goal complete! +${reward:N0}";
-                        Sfx.Ui(SoundCue.TownLevelUp);
+                        Notice = met > 1 ? $"{met} goals complete! +${reward:N0}" : $"Goal complete! +${reward:N0}";
+                        Sfx.Reward(SoundCue.GoalComplete);
+                        UI.Celebrate(met > 1 ? $"{met} GOALS COMPLETE!" : "GOAL COMPLETE!", $"+${reward:N0}");
+                        // After the banner, so the player sees what they won before any ad; and none while a new player is still
+                        // learning the game (through the light rail goal), when an interruption is most likely to lose them.
+                        int step = Game.World.tutorialStep;
+                        if (step == 0 || step > Tutorial.LightRailGoal)
+                            Ads.Invoke(nameof(AdService.GoalBreak), 3.5f);
+                        // The last fixed goal: a moment of its own, and word that the goals carry on.
+                        if (before >= Tutorial.FirstGoal && before <= Tutorial.LastGoal && step >= Tutorial.EndlessGoal)
+                            UI.Celebrate($"ALL {Tutorial.LastGoal - Tutorial.FirstGoal + 1} GOALS MET!", "New goals keep coming, sized to your railway");
                     }
                     WarnLowMoney();
+                    // Tests (batch mode) set their own money: the bonus would change it under them.
+                    // One celebration a tick, so a goal's banner is never written over by the bonus or a boom.
+                    if (!MenuOpen && !Application.isBatchMode && reward == 0 && !Milestone() && !Badge() && DailyBonus(DateTime.Today) == 0)
+                    {
+                        // Paused (a just-loaded game, say), nothing new starts and the welcome notice stays up.
+                        if (!Boom() && Game.World.speed > 0)
+                            Advise();
+                    }
                 }
                 UI.UpdateHud();
             }
+        }
+        /// <summary>
+        /// Once a calendar day, after the guided steps: cash that grows with each day in a row (up to day 7) and with the
+        /// company's income, so coming back pays. It lives in PlayerPrefs because it belongs to the player, not to one save.
+        /// A clock set back pays nothing until the saved day comes round again. Returns the cash paid.
+        /// </summary>
+        public int DailyBonus(DateTime today)
+        {
+            int step = Game.World.tutorialStep;
+            if (Game.World.demo || (step > 0 && step < Tutorial.FirstGoal))
+                return 0;
+            int day = BonusDay(today), last = PlayerPrefs.GetInt("bonusDay", int.MinValue);
+            if (day <= last)
+                return 0;
+            int streak = day == last + 1 ? Math.Min(PlayerPrefs.GetInt("bonusStreak", 0) + 1, 7) : 1;
+            int amount = BonusAmount(streak);
+            PlayerPrefs.SetInt("bonusDay", day);
+            PlayerPrefs.SetInt("bonusStreak", streak);
+            PlayerPrefs.SetInt("bestStreak", Math.Max(streak, PlayerPrefs.GetInt("bestStreak", 0)));
+            PlayerPrefs.Save();
+            EconomyService.Credit(Game.World, amount, false);
+            dirty = true;
+            Notice = streak < 7 ? $"Daily bonus, day {streak} in a row: +${amount:N0}. Come back tomorrow for a bigger one!" : $"Daily bonus, 7+ days in a row: +${amount:N0}. Come back tomorrow to keep it!";
+            Sfx.Reward(SoundCue.CoinsBig);
+            UI.Celebrate($"DAILY BONUS · DAY {streak}", $"+${amount:N0}");
+            Reminders.Invoke(nameof(ReminderService.AskAfterBonus), 4);
+            return amount;
+        }
+        /// <summary>
+        /// Starts a boom (Booms) once the quiet spell has passed, after the guided first steps: a banner names the place and the
+        /// HUD counts it down. Game ticks time it, so it keeps pace with 2x and 4x and stops while paused. Returns whether one began.
+        /// </summary>
+        bool Boom()
+        {
+            var w = Game.World;
+            // An event at a place that is gone (an edited or migrated save) is dropped rather than shown nameless.
+            if (w.requestProducer != 0 && Game.Cargo.Producer(w.requestProducer) == null)
+                w.requestProducer = 0;
+            if (w.boomProducer != 0 && Game.Cargo.Producer(w.boomProducer) == null)
+                w.boomProducer = 0;
+            string asked = w.requestProducer != 0 ? Game.Cargo.Producer(w.requestProducer)?.name : null;
+            int units = w.requestUnits, done = w.requestDone, settled = Booms.Settle(w);
+            if (settled != 0)
+            {
+                dirty = true;
+                if (settled > 0)
+                {
+                    Notice = $"Request met: {asked} got its {units:N0} units. +${settled:N0}";
+                    Sfx.Reward(SoundCue.GoalComplete);
+                    UI.Celebrate("REQUEST MET!", $"+${settled:N0}");
+                }
+                else
+                    Notice = $"{asked}'s request ran out of time ({done:N0} of {units:N0}). Another will come.";
+                return true;
+            }
+            int step = w.tutorialStep;
+            if ((step > 0 && step < Tutorial.FirstGoal) || w.speed == 0 || !Booms.Due(w))
+                return false;
+            // Booms and requests take turns at random, so the next event is a surprise.
+            if (UnityEngine.Random.value < .5f)
+            {
+                EconomyService.Recent(w, out int income, out _);
+                int reward = (int)Math.Min((Math.Max(8000L, 3L * income) + 999) / 1000 * 1000, 20000000);
+                var asking = Booms.Request(w, Game.Balance, UnityEngine.Random.Range(0, int.MaxValue), reward);
+                if (asking == null)
+                    return false;
+                dirty = true;
+                string cargo = IndustryCatalog.CargoName((Cargo)w.requestCargo).ToLowerInvariant();
+                Point($"Request: {asking.name} wants {w.requestUnits:N0} {cargo} within {Booms.RequestTicks / 1200} minutes, for ${reward:N0}. More wagons help.", asking.cell);
+                Sfx.Reward(SoundCue.TownLevelUp);
+                UI.Celebrate($"{asking.name.ToUpperInvariant()} ASKS FOR {w.requestUnits:N0} {cargo.ToUpperInvariant()}", $"In {Booms.RequestTicks / 1200} minutes · +${reward:N0}");
+                return true;
+            }
+            var place = Booms.Start(w, UnityEngine.Random.Range(0, int.MaxValue));
+            if (place == null)
+                return false;
+            dirty = true;
+            Point($"Boom in {place.name}! Deliveries there pay double for {Booms.Ticks / 1200} minutes.", place.cell);
+            Sfx.Reward(SoundCue.TownLevelUp);
+            UI.Celebrate($"BOOM IN {place.name.ToUpperInvariant()}!", $"Deliveries there pay ×{Booms.Multiplier} for {Booms.Ticks / 1200} minutes");
+            return true;
+        }
+        /// <summary>Lifetime earnings worth a banner: 1, 2.5 and 5 of each power of ten from $100,000.</summary>
+        public static long EarningsMilestone(long earned)
+        {
+            long best = 0;
+            for (long scale = 100000; scale <= earned && scale > 0; scale *= 10)
+                foreach (long step in new[] { scale, scale * 5 / 2, scale * 5 })
+                    if (step <= earned)
+                        best = step;
+            return best;
+        }
+        bool[] badgesShown;
+        /// <summary>Celebrates the next achievement (Badges) earned this session; a loaded game starts from what it has. Returns whether it did.</summary>
+        /// <summary>The longest daily-bonus streak so far: an achievement once earned stays earned after a missed day.</summary>
+        public static int BestStreak => PlayerPrefs.GetInt("bestStreak", 0);
+        bool Badge()
+        {
+            int streak = BestStreak;
+            bool first = badgesShown == null;
+            if (first)
+                badgesShown = new bool[Badges.Names.Length];
+            for (int i = 0; i < Badges.Names.Length; i++)
+            {
+                if (badgesShown[i] || !Badges.Earned(Game.World, i, streak))
+                    continue;
+                badgesShown[i] = true;
+                if (first)
+                    continue;
+                Notice = $"Achievement: {Badges.Names[i]}! Tap the money panel to see them all.";
+                Sfx.Reward(SoundCue.GoalComplete);
+                UI.Celebrate("ACHIEVEMENT!", Badges.Names[i]);
+                return true;
+            }
+            return false;
+        }
+        long shownMilestone;
+        /// <summary>Celebrates the railway's lifetime earnings passing a milestone; a loaded game starts from where it stands. Returns whether it did.</summary>
+        bool Milestone()
+        {
+            long reached = EarningsMilestone(Game.World.totalIncome);
+            if (reached <= shownMilestone)
+                return false;
+            bool first = shownMilestone < 0;
+            shownMilestone = reached;
+            if (first)
+                return false;
+            Notice = $"Your railway has earned ${reached:N0} in all. Keep it growing!";
+            Sfx.Reward(SoundCue.CoinsBig);
+            UI.Celebrate($"${reached:N0} EARNED!", "Your railway's lifetime earnings");
+            return true;
+        }
+        readonly System.Collections.Generic.HashSet<int> tipsShown = new System.Collections.Generic.HashSet<int>();
+        float sinceAdvice;
+        /// <summary>
+        /// Every two minutes of play, with hints on and the guided first steps done, the advisor may name the most useful
+        /// thing to do next (Advisor). It waits while another notice is fresh, so it never talks over one.
+        /// </summary>
+        void Advise()
+        {
+            sinceAdvice += .25f;
+            int step = Game.World.tutorialStep;
+            if (sinceAdvice < 120 || !HintsEnabled || (step > 0 && step < Tutorial.FirstGoal) || Time.unscaledTime - UI.NoticeShownAt < 20)
+                return;
+            sinceAdvice = 0;
+            string tip = Advisor.Tip(Game.World, Game.Balance, tipsShown, out var place);
+            if (tip != null)
+                Point("Tip: " + tip, place.cell);
+        }
+        static int BonusDay(DateTime today) => (int)(today.Date - new DateTime(2026, 1, 1)).TotalDays;
+        /// <summary>The bonus for a day <paramref name="streak"/> days in a row: $5,000 or two minutes of income, whichever is more, times the streak.</summary>
+        public int BonusAmount(int streak)
+        {
+            EconomyService.Recent(Game.World, out int income, out _);
+            return (int)Math.Min((streak * Math.Max(5000L, 2L * income) + 999) / 1000 * 1000, 10000000);
+        }
+        /// <summary>The day in a row today's bonus would count as, or 0 when it is already paid today.</summary>
+        public static int BonusWaiting(DateTime today)
+        {
+            int day = BonusDay(today), last = PlayerPrefs.GetInt("bonusDay", int.MinValue);
+            return day <= last ? 0 : day == last + 1 ? Math.Min(PlayerPrefs.GetInt("bonusStreak", 0) + 1, 7) : 1;
+        }
+        /// <summary>The streak counted today (0 when today's bonus is not paid yet) and what tomorrow's would pay at today's income.</summary>
+        public int BonusStreak(out int tomorrow)
+        {
+            int streak = PlayerPrefs.GetInt("bonusDay", int.MinValue) == BonusDay(DateTime.Today) ? PlayerPrefs.GetInt("bonusStreak", 0) : 0;
+            tomorrow = BonusAmount(Math.Min(streak + 1, 7));
+            return streak;
         }
         /// <summary>True while money is below <see cref="LowMoney"/>; trains stop when it reaches $0.</summary>
         public bool MoneyLow { get; private set; }
@@ -225,6 +469,16 @@ namespace ValleyRail
                 Sfx.Ui(SoundCue.Error);
             }
             MoneyLow = low;
+        }
+        /// <summary>The rewarded ad's prize: the same three minutes of running costs that <see cref="LowMoney"/> warns about.</summary>
+        public void WatchAdForCash()
+        {
+            int amount = LowMoney;
+            Ads.ShowRewarded(() => Perform(() =>
+            {
+                Game.World.money += amount;
+                return Result.Good($"Thanks for watching! +${amount:N0}");
+            }));
         }
         void RecordPerf(int ticks)
         {
@@ -289,6 +543,24 @@ namespace ValleyRail
             UI.UpdateHud();
             return result;
         }
+        long sessionIncome;
+        int sessionStep;
+        /// <summary>
+        /// The pause menu's line: what this sitting has earned and how many goals it met, and what tomorrow's bonus pays, so
+        /// a player about to leave sees what they did and a reason to come back.
+        /// </summary>
+        public string SessionSummary()
+        {
+            var w = Game.World;
+            int goals = sessionStep >= Tutorial.FirstGoal ? Math.Max(0, w.tutorialStep - sessionStep) : Math.Max(0, w.tutorialStep - Tutorial.FirstGoal);
+            string done = $"This session: +${Math.Max(0, w.totalIncome - sessionIncome):N0} earned" + (goals > 0 ? $", {goals} goal{(goals == 1 ? "" : "s")} met." : ".");
+            if (w.demo)
+                return done;
+            int streak = BonusStreak(out int tomorrow);
+            return streak > 0 ? done + $" Tomorrow's bonus: +${tomorrow:N0}." : done;
+        }
+        /// <summary>Set when a save loads (paused): the arrow points at ► until the game runs again.</summary>
+        public bool ResumeHint;
         /// <summary>Set by NEW GAME on the title screen: the HUD opens the AUTO ROUTE window once it is on screen.</summary>
         public bool OfferAutoRoute;
         public void NewGame(bool demo)
@@ -431,6 +703,8 @@ namespace ValleyRail
                 var p = RailGeometry.TrainPosition(Game, t, 0, out _);
                 if (new Cell(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.z)).Distance(c) <= 1)
                 {
+                    // A tapped train answers with its whistle.
+                    Sfx.World(SoundCue.TrainDepart, c);
                     UI.Train(t);
                     return;
                 }
@@ -537,13 +811,17 @@ namespace ValleyRail
             try
             {
                 var state = saves.Load(auto, backup);
+                int saved = state.speed;
                 state.speed = 0;
                 BuildSession(state);
+                // ► resumes at the speed the game was saved at (4x only while it needs no ad).
+                UI.ResumeSpeed(saved == 4 && Ads.FastLocked ? 2 : saved);
                 InMenu = false;
                 UI.CloseMenu();
                 if (!Application.isBatchMode)
                     SceneManager.LoadScene("Game");
-                Notice = "Game restored and paused. Tap ► to continue.";
+                Notice = "Welcome back! Your railway is paused: tap ► to carry on.";
+                ResumeHint = true;
             }
             catch (Exception e) { UI.Recovery(auto, e.Message); }
         }
@@ -558,6 +836,14 @@ namespace ValleyRail
             MusicEnabled = !MusicEnabled;
             PlayerPrefs.SetInt("music", MusicEnabled ? 1 : 0);
             PlayerPrefs.Save();
+        }
+        /// <summary>Reminders off just stops new ones: nothing is scheduled while the app is open. On asks Android for permission.</summary>
+        public void ToggleReminders()
+        {
+            RemindersEnabled = !RemindersEnabled;
+            PlayerPrefs.SetInt("reminders", RemindersEnabled ? 1 : 0);
+            PlayerPrefs.Save();
+            Reminders.Ask(true);
         }
         public void ToggleHints()
         {
@@ -623,6 +909,7 @@ namespace ValleyRail
             // Optional showcase uses the same validation and purchase commands as normal play.
             Game.World.money = 100000;
             Game.World.tutorialStep = 0;
+            Game.World.demo = true;
             DemoLine(new Cell(8, 15), new Cell(50, 15), new Cell(10, 15), new Cell(48, 15), 1, 2, 0, Cargo.Coal);
             var goods = new System.Collections.Generic.List<Cell>();
             for (int z = 31; z <= 40; z++)

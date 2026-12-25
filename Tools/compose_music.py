@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Valley Rail's music: synthesized arrangements of public-domain classical favourites.
+"""Render Tiny Trains' music: synthesized arrangements of public-domain classical favourites.
 
 Each piece in Tools/music/pieces/ is written out note by note from the public-domain score and played by the
 synthesizer in Tools/music/synth.py, so no recording or sample is involved. The output is one 44.1 kHz 16-bit

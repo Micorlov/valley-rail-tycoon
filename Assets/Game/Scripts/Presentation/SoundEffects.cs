@@ -5,7 +5,7 @@ namespace ValleyRail
 {
     public enum SoundCue
     {
-        Coins, CoinsBig, StationBuilt, TrackBuilt, Bulldoze, TrainBought, RouteStart, TrainDepart, TrainArrive, TownLevelUp, Error
+        Coins, CoinsBig, StationBuilt, TrackBuilt, Bulldoze, TrainBought, RouteStart, TrainDepart, TrainArrive, TownLevelUp, Error, GoalComplete
     }
     /// <summary>
     /// Plays the synthesized effects in Resources/Audio/Sfx (rendered by Tools/compose_sfx.py). Delivery income is
@@ -24,9 +24,9 @@ namespace ValleyRail
         /// <summary>Revenue from which one delivery plays the coin cascade instead of a single cha-ching.</summary>
         public const int BigDelivery = 3000;
         public const string Folder = "Audio/Sfx/", LoopClip = "rail_loop", SirenClip = "siren_loop";
-        public static readonly string[] Clips = { "coins", "coins_big", "station_built", "track_built", "bulldoze", "train_bought", "route_start", "train_depart", "train_arrive", "town_level_up", "error" };
+        public static readonly string[] Clips = { "coins", "coins_big", "station_built", "track_built", "bulldoze", "train_bought", "route_start", "train_depart", "train_arrive", "town_level_up", "error", "goal_complete" };
         // Seconds before the same cue may sound again; all exceed one frame, so a cue plays at most once per frame.
-        static readonly float[] Cooldown = { .3f, .3f, .1f, .1f, .1f, .2f, .2f, .4f, .4f, .5f, .15f };
+        static readonly float[] Cooldown = { .3f, .3f, .1f, .1f, .1f, .2f, .2f, .4f, .4f, .5f, .15f, 1f };
         const int Voices = 8, LoopTrains = 3;
         const float ScreenMargin = .1f, PanWidth = 1.2f, MaxPan = .6f, LoopFadePerSecond = 1.5f;
         // A siren at the screen's edge plays at SirenAtEdge of its volume in the middle; its pan glides at PanPerSecond.
@@ -80,6 +80,12 @@ namespace ValleyRail
             if (app && app.SoundEnabled)
                 Play(cue, UiGain, 0);
         }
+        /// <summary>A reward (a goal met, a daily bonus): heard at any zoom, like delivery income.</summary>
+        public void Reward(SoundCue cue)
+        {
+            if (app && app.SoundEnabled)
+                Play(cue, 1, 0);
+        }
         /// <summary>A sound at a map cell: needs the camera zoomed in and the cell on screen.</summary>
         public void World(SoundCue cue, Cell at)
         {
@@ -116,6 +122,9 @@ namespace ValleyRail
             int income = 0;
             while (game.Events.TryDequeue(out var e))
             {
+                // The "+$" figure shows whether or not sound is on.
+                if (e.kind == GameEventKind.CargoDelivered && app.UI)
+                    app.UI.IncomePopup(e.cell, e.value);
                 if (!audible)
                     continue;
                 switch (e.kind)

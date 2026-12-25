@@ -1,4 +1,4 @@
-# Valley Rail
+# Tiny Trains
 
 A small, offline Unity train tycoon for Android. Build independent railways, connect industries and towns, and run coal, goods, and passenger services through a handcrafted low-poly valley.
 
@@ -14,11 +14,33 @@ All environment, track, station and train visuals are original procedural meshes
 
 The music is a playlist of 16 public-domain classical favourites (The Blue Danube, Eine kleine Nachtmusik, Für Elise, The Entertainer, Morning Mood and more), arranged note by note in `Tools/music/pieces/` and synthesized by `python3 Tools/compose_music.py` into `Assets/Game/Resources/Audio/Music/` with a `playlist.json` (standard library only, identical on every run; `python3 -m unittest discover -s Tools/music/tests -t Tools` checks every bar). Every piece also rides on a TR-808-style beat (kick, snare, clap, hi-hats and a tuned 808 sub-bass that follows the chords), synthesized by `Tools/music/beat808.py` and `synth.py`, fitted to each piece's meter and tempo and mixed 4 dB under the music. No recordings or samples are used, so nothing needs a license. Unity streams the pieces as Vorbis. The Blue Danube opens the title screen, then the pieces shuffle with a short pause between them, at full level on the title screen and lower during play; Settings → Music turns it off.
 
-Sound effects are original as well: `python3 Tools/compose_sfx.py` synthesizes them into `Assets/Game/Resources/Audio/Sfx/`. Delivery income plays a coin "cha-ching" (a cascade for big deliveries) at any zoom level. Every other sound is heard only when zoomed in (full at orthographic size ≤ 16, silent from 26), and sounds with a place on the map only when that place is on screen, panned left or right. These include station built, track laid, bulldoze, train bought, route started, train depart/arrive, town level-up, the rolling-train ambience, button clicks and the "can't do that" buzz. Menu screens always click. Settings → Sound turns them all off.
+Sound effects are original as well: `python3 Tools/compose_sfx.py` synthesizes them into `Assets/Game/Resources/Audio/Sfx/`. Delivery income plays a coin "cha-ching" (a cascade for big deliveries) at any zoom level. Every other sound is heard only when zoomed in (full at orthographic size ≤ 16, silent from 26), and sounds with a place on the map only when that place is on screen, panned left or right. These include station built, track laid, bulldoze, train bought, route started, train depart/arrive, town level-up, the rolling-train ambience, button clicks and the "can't do that" buzz. The goal fanfare, the daily bonus coins and other rewards are heard at any zoom, like delivery income. Menu screens always click. Settings → Sound turns them all off.
 
 ## First delivery
 
-The quickest way: a new game opens **AUTO ROUTE** (also on the bottom bar). Pick where the line starts and where it goes; the AI shows the route and price, then builds both stations, the track and a train in one tap. After the first delivery, nine goals pay $6,000–$100,000 each (line goals pay on the first delivery): passengers, a wood → goods chain and light rail (which opens after the first delivery), then four trains, a Small Town, 2,000 units delivered and $1,000,000 in the bank. The money display turns orange and a notice warns when funds drop below about three minutes of running costs. Passengers pay half a freight unit's rate because they travel both ways, and a town or industry with no station holds at most 90 units, so a new line opens with a couple of trainloads rather than a windfall.
+The quickest way: a new game opens **AUTO ROUTE** (also on the bottom bar). Pick where the line starts and where it goes (each destination shows its distance and about what a full load pays there); the AI shows the route and price, then builds both stations, the track and a train in one tap. A line you cannot afford yet says how many game minutes your income needs to pay for it. Passengers pay half a freight unit's rate because they travel both ways, and a town or industry with no station holds at most 90 units, so a new line opens with a couple of trainloads rather than a windfall. The money display turns orange and a notice warns when funds drop below about three minutes of running costs; trains stopped at $0 start again by themselves as soon as money comes in.
+
+### Goals
+
+- After the first delivery, eleven goals pay $6,000–$100,000 each: deliver 150 units, passengers, a wood → goods chain, light rail (it opens after the first delivery), four trains, a Small Town, 2,000 units, $500,000 in the bank, an upgraded station and a gift to a town. Line goals pay on that cargo's first delivery. A thin bar under the goal shows how far it has come.
+- From goal 6 on, AUTO ROUTE's SUGGESTED button offers the next good line (short supply chains first, then the far towns) until the train or station limit is reached.
+- Meeting the last of the eleven gets its own "ALL 11 GOALS MET!" banner. Then the goals never run out: earn, grow your towns, deliver and save, in turn, each sized from what the company earns now so the next one is about ten minutes away, paying about three minutes of income. A town goal waits until a train serves a town. Saves that had finished every goal pick these up.
+- Nothing blocks for good: a goal that asks for one particular thing (a line, light rail, four trains, a Small Town, an upgrade, a gift) is passed by without its reward after 60 game minutes, and if no town station is near a venue at the light rail goal, the LIGHT RAIL list offers to skip it.
+
+### Rewards and events
+
+- Every paid delivery and tram fare shows its "+$" rising from where it was paid, with the coin sound. The first delivery, every met goal, town milestones (Small Town and up), achievements, lifetime earnings ($100,000, $250,000, $500,000, $1,000,000 and so on), events and the daily bonus each get a banner with confetti; banners that arrive together take turns. A met goal plays a short brass fanfare.
+- Every few game minutes (after the guided first steps) an event comes to a place one of your trains delivers to. A **boom** makes its deliveries pay double for three game minutes, marked "×2" on each payment. A **request** asks for a delivery there within five game minutes, sized to about 70% (50% for passengers, who spread over destinations) of what the line can bring in that time, and pays about three minutes' income if it arrives in time (more wagons help). Both are announced with a banner, marked by a gold sign over the station ("×2 BOOM 2:31", "REQUEST 37/110 · 3:48") and counted down on the money panel.
+- Once a day (after the guided first steps) a **daily bonus** pays $5,000 or two minutes of income, whichever is more, times the days in a row you have played, up to seven. A returning player's title screen says when it is waiting; the demo never takes it. On Android, once a bonus has been paid, leaving the game schedules one local notification for 18:00 (today while today's bonus is still unpaid, otherwise tomorrow) naming the day and amount waiting; coming back cancels it. Android 13+ asks for notification permission once, a few seconds after a bonus is paid; Settings → Bonus reminders turns them off (turning them back on asks again, or opens Android's notification settings if it was refused). Development builds fire it 20 seconds after leaving, for testing.
+- Tap the money panel for **COMPANY**: money and income, lifetime earnings and deliveries, the fleet, the towns, goals met, any event under way (with a button to see it), the daily bonus streak with what tomorrow's pays, and 19 achievements (first delivery, 1,000/10,000/100,000 units, 4/8/12 trains, Small Town/City/Large City, light rail, an upgraded station, a service area, 7 days in a row, 10/25/50 goals met, 5/25 requests met). The pause menu sums up the session and tomorrow's bonus.
+
+### Help along the way
+
+- With tutorial hints on, an advisor checks every two minutes for the most useful next move and says it once per place: cargo piling up at a station no train collects from (a sawmill's goods, say), a line whose train cannot keep up (add wagons), a train that has cost more than it earned over a game year, a highway service area you can afford (with what it pays a minute), and money enough for the next suggested line (not while the goal is to save).
+- A notice that names a place (an event, a tip) ends with "Tap here to see it": tapping the notice flies the camera there.
+- Menu → HOW TO PLAY explains the whole game on one page.
+
+### Building by hand
 
 To build by hand:
 
@@ -62,14 +84,16 @@ For a first timber service, build along row 56 from `(7,56)` to `(22,56)`, place
 
 | Mode | Mouse / touch |
 |---|---|
-| Explore | Drag to pan; tap to inspect |
+| Explore | Drag to pan; tap to inspect (a tapped train whistles) |
+| Money panel | Tap for COMPANY: earnings, fleet, towns, achievements, events and tomorrow's daily bonus |
+| Notice | When it names a place ("Tap here to see it"), tap it to fly the camera there |
 | Track | Drag a route, or tap start then end; confirm or cancel |
 | All world modes | One finger pans (except in Track); pinch to zoom; two fingers to pan; mouse wheel to zoom |
 | Station | Tap the middle of three straight rail cells near a producer |
 | Bulldoze | Tap to remove unprotected infrastructure; 50% refund |
-| Menu / Back | Save, load, settings (sound, music, tutorial hints), title; Escape / Android Back opens or closes the menu and cancels a preview |
+| Menu / Back | A line on what this session earned, goals met and tomorrow's bonus; save, load, HOW TO PLAY (the whole game on one page), settings (sound, music, tutorial hints, bonus reminders on Android), title; Escape / Android Back opens or closes the menu and cancels a preview |
 
-A five-step guide runs along the bottom bar in a new game until the first coal deliveries land. Switch it off under Settings → Tutorial hints.
+A five-step guide runs in a new game until the first coal deliveries land, with an arrow on the button to tap; then the goals take over (see First delivery). Switch the guide, the arrow and the advisor's tips off under Settings → Tutorial hints.
 
 Station labels show live waiting passengers (or freight), and tapping a town station shows its passenger count prominently. Stations serving the same town share its queue; the count drops when passengers board and rises as new passengers arrive.
 
@@ -102,13 +126,13 @@ Heavy freight uses an amber locomotive and five wagons for bulk deliveries. The 
 
 ## Save files
 
-Manual and autosave slots are written below Unity's `Application.persistentDataPath`, with `.bak` files holding the previous version. Saves include a SHA-256 integrity check, schema/map versions and graph validation. Loaded games are paused. Backgrounding pauses and saves; there is no offline income.
+Manual and autosave slots are written below Unity's `Application.persistentDataPath`, with `.bak` files holding the previous version. Saves include a SHA-256 integrity check, schema/map versions and graph validation. Loaded games are paused. A loaded game welcomes the player back, points the tutorial arrow at ► until it runs again, and ► resumes at the speed it was saved at. Backgrounding pauses and saves; there is no offline income.
 
 ## Build
 
-Use **Valley Rail → Build Android APK (development)**. This generates `Builds/ValleyRail.apk` with Android 10 minimum, ARM64, IL2CPP, OpenGL ES 3 and landscape orientation. The package identifier is `com.valleyrail.tycoon`. The APK is a development build signed with the debug keystore, not a store release. The app icon is generated art under `Assets/Game/Art` and is applied by Configure Project: Oakridge's stadium beside its skyscrapers, lettered CITY and VALLEY RAIL. The explicit PlayMode test `ValleyRail.Tests.AppIconRenderTests.RendersTheStadiumSkylineForTheCityIcon` (run it by name) opens the grown world in `Tests/Fixtures/phone-stadium.json` and renders it from the game's own camera with the floating labels hidden (`Logs/icon-stadium.png`), and `python3 Tools/make_city_icon.py` crops and letters it and writes the adaptive layers (the city behind, the lettering in front, kept inside the circle mask), the legacy and Mac icons and a mask preview in `Logs/icon-preview.png`. The earlier icon, the red steam engine charging out of Sunvale's skyline at sunset, comes from the same class's `RendersTheCityAndEngineForTheAppIcon` and `Tools/make_icon.py`; whichever script runs last writes the icon.
+Use **Tiny Trains → Build Android APK (development)**. This generates `Builds/TinyTrains.apk` with Android 10 minimum, ARM64, IL2CPP, OpenGL ES 3 and landscape orientation. The package identifier is `com.valleyrail.tycoon`. The APK is a development build signed with the debug keystore, not a store release. The app icon is the driver waving beside her red steam engine (Gemini art in `Release/Store/icon-art.jpeg`), lettered TINY / TRAINS in Bungee by `python3 Tools/icon_title.py`, which writes the adaptive layers (blurred art behind, the art and title in front, kept inside the circle mask), the legacy, Mac and Play (`Release/Store/app-icon-512.png`) icons and a mask preview in `Logs/icon-preview.png`. Configure Project applies them. The older rendered icons come from `Tools/make_icon.py` and `Tools/make_city_icon.py`; whichever script runs last writes the icon.
 
-**Valley Rail → Build Android Release** (or `-executeMethod ValleyRail.Editor.ProjectSetup.BuildAndroidRelease`) produces `Builds/ValleyRail-release.apk`, or an `.aab` when `VALLEY_AAB=1`, without the development flag. It signs with your own keystore, which is read only from the environment and never stored in the project:
+**Tiny Trains → Build Android Release** (or `-executeMethod ValleyRail.Editor.ProjectSetup.BuildAndroidRelease`) produces `Builds/TinyTrains-release.apk`, or an `.aab` when `VALLEY_AAB=1`, without the development flag. It signs with your own keystore, which is read only from the environment and never stored in the project:
 
 ```sh
 export VALLEY_KEYSTORE=/path/to/valleyrail.keystore VALLEY_KEYSTORE_PASS=… VALLEY_KEY_ALIAS=valleyrail VALLEY_KEY_PASS=…
@@ -126,11 +150,11 @@ Batch command (adjust the editor path):
 
 If external Android tools are needed, provide `VALLEY_ANDROID_SDK`, `VALLEY_ANDROID_NDK` and `VALLEY_JAVA_HOME` environment variables. The build uses them temporarily and restores editor preferences afterward.
 
-**Valley Rail → Configure Project** recreates missing scene/configuration assets without overwriting the balance asset.
+**Tiny Trains → Configure Project** recreates missing scene/configuration assets without overwriting the balance asset.
 
 ### macOS
 
-**Valley Rail → Build macOS App** (or `-executeMethod ValleyRail.Editor.ProjectSetup.BuildMac`) produces `Builds/Mac/Valley Rail.app`: one universal Mono binary for Intel and Apple silicon, Metal, Retina, 60 fps, bundle id `com.valleyrail.tycoon`. It opens borderless full screen at the display's resolution; Ctrl+Cmd+F (or F11, or the green button) switches to a resizable window. The Dock icon is `Assets/Game/Art/icon-mac.png`, which the icon script (`Tools/make_city_icon.py`) writes on Apple's rounded-square grid alongside the Android icons. The editor switches back to its previous build target afterwards. Unity signs the app ad hoc, so it runs on the Mac that built it; to share it, sign it with a Developer ID and notarize it. Saves go to `~/Library/Application Support/Valley Rail/Valley Rail/`.
+**Tiny Trains → Build macOS App** (or `-executeMethod ValleyRail.Editor.ProjectSetup.BuildMac`) produces `Builds/Mac/Tiny Trains.app`: one universal Mono binary for Intel and Apple silicon, Metal, Retina, 60 fps, bundle id `com.valleyrail.tycoon`. It opens borderless full screen at the display's resolution; Ctrl+Cmd+F (or F11, or the green button) switches to a resizable window. The Dock icon is `Assets/Game/Art/icon-mac.png`, which the icon script (`Tools/make_city_icon.py`) writes on Apple's rounded-square grid alongside the Android icons. The editor switches back to its previous build target afterwards. Unity signs the app ad hoc, so it runs on the Mac that built it; to share it, sign it with a Developer ID and notarize it. Saves go to `~/Library/Application Support/Tiny Trains/Tiny Trains/`.
 
 Unity's Input System sees a trackpad swipe only as a mouse wheel and never sees pinch or twist, so the Mac app carries a small native plugin, `Assets/Plugins/macOS/ValleyTrackpad.bundle` (Mac player only), that watches the app's own event stream and hands the camera each frame's pinch, twist and swipe (`Presentation/MacTrackpad.cs`). Its source is `Native/macOS/ValleyTrackpad.m`; after editing it, run `Tools/build_trackpad_plugin.sh`, which runs the plugin's checks and rebuilds the universal bundle.
 

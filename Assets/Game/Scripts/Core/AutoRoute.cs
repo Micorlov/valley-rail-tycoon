@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 namespace ValleyRail.Core
 {
@@ -30,6 +31,16 @@ namespace ValleyRail.Core
             var list = w.producers.FindAll(p => p.id != from.id && CargoTransfer.Delivers(from.kind, p.kind, cargo.Value));
             list.Sort((x, y) => x.cell.Distance(from.cell) != y.cell.Distance(from.cell) ? x.cell.Distance(from.cell).CompareTo(y.cell.Distance(from.cell)) : x.id.CompareTo(y.id));
             return list;
+        }
+        /// <summary>
+        /// What one full load of the train AUTO ROUTE buys pays from <paramref name="from"/> to <paramref name="to"/>: longer
+        /// lines pay more a load. A town that only forwards the cargo pays its transfer share.
+        /// </summary>
+        public static int LoadPay(Balance b, ProducerState from, ProducerState to)
+        {
+            var cargo = IndustryCatalog.Output(from.kind) ?? Cargo.Passengers;
+            int model = Model(cargo), pay = b.Capacity(model, TrainCatalog.DefaultWagons(model)) * b.CargoRate(cargo) * Math.Max(1, from.cell.Distance(to.cell));
+            return MapDefinition.Accepts(to.kind, cargo) ? pay : pay * CargoTransfer.Share / 100;
         }
         public static AutoRoutePlan Plan(GameSession g, int fromId, int toId)
         {
@@ -78,7 +89,7 @@ namespace ValleyRail.Core
                 plan.fix = fix;
                 plan.cost = sites[i].cost + train + fix.cost;
                 plan.valid = plan.cost <= w.money;
-                plan.reason = plan.valid ? "Ready to build" : $"This line costs ${plan.cost:N0}; you have ${w.money:N0}.";
+                plan.reason = plan.valid ? "Ready to build" : $"This line costs ${plan.cost:N0}; you have ${w.money:N0}." + Wait(w, plan.cost - w.money);
                 return plan;
             }
             return plan;
@@ -97,6 +108,13 @@ namespace ValleyRail.Core
                 return bought;
             // The same plan on the same state: this only fails if the world changed, and the parked train keeps its AI FIX RAILS.
             return g.Fixer.Apply(bought.id, null, plan.toId);
+        }
+        /// <summary>" At your income, that is about 4 minutes away." while the railway earns; empty when it does not.</summary>
+        static string Wait(WorldState w, int shortfall)
+        {
+            EconomyService.Recent(w, out int income, out int expense);
+            int net = income - expense;
+            return net <= 0 ? "" : $" At your income, that is about {(shortfall + net - 1) / net} game minute{(shortfall <= net ? "" : "s")} away.";
         }
         static AutoRoutePlan Refuse(AutoRoutePlan plan, string reason)
         {

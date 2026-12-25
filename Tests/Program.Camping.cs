@@ -38,6 +38,10 @@ partial class Program
         // Not enough money: nothing changes.
         w.money=900_000;var poor=g.Cities.BuyService(road);
         Assert(!poor.ok&&w.money==900_000&&!road.serviceOwned&&poor.message.Contains("$"),"Buying needs the full price: "+poor.message);
+        // The advisor names an open service area the company can afford, at the game's own price, and not one it cannot.
+        {w.tutorialStep=Tutorial.EndlessGoal;w.goalTarget=1;Assert(Advisor.Tip(w,g.Balance,new HashSet<int>())==null||!Advisor.Tip(w,g.Balance,new HashSet<int>()).Contains("highway for"),"No service area tip without the money");
+         w.money=g.Cities.ServicePrice(road);var sell=Advisor.Tip(w,g.Balance,new HashSet<int>(),out var by);
+         Assert(sell!=null&&sell.Contains($"highway for ${g.Cities.ServicePrice(road):N0}")&&sell.Contains($"${g.Cities.ServiceIncome(road):N0} a minute")&&by!=null,"An affordable service area gets a tip: "+sell);}
         // Bought at today's price, which is over a million.
         w.money=money;int price=g.Cities.ServicePrice(road),revision=w.cityRevision;long spent=w.totalExpenses;
         var bought=g.Cities.BuyService(road);

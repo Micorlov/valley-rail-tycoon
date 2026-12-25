@@ -298,6 +298,8 @@ namespace ValleyRail.Core
                 int pay = t.units * TramCatalog.Fare(b, line.cells.Count);
                 EconomyService.Credit(w, pay, true);
                 line.accounts.Record(w.tick, pay, 0);
+                // Reported like a train's delivery, at the stop it pays at, so fares chime and show their "+$" too.
+                events.Push(GameEventKind.CargoDelivered, line.id, venue ? line.cells[line.cells.Count - 1] : line.cells[0], t.units, pay);
                 if (venue)
                     line.visitors = Math.Min(TramCatalog.VisitorsCap, line.visitors + t.units);
                 else

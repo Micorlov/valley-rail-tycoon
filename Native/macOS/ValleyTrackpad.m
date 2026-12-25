@@ -1,4 +1,4 @@
-// ValleyTrackpad: macOS trackpad gestures for Valley Rail's camera.
+// ValleyTrackpad: macOS trackpad gestures for Tiny Trains' camera.
 //
 // Unity's Input System reports a two-finger trackpad swipe as a mouse wheel and never sees pinch or rotate, so this
 // plugin watches the app's own event stream with a local monitor and sums what arrived since the previous frame.

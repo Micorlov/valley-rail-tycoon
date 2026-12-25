@@ -50,7 +50,7 @@ partial class Program
         {
             g.Step();
             foreach(var ev in Drain(g))
-                if(ev.kind==GameEventKind.CargoDelivered){if(ev.cell.Equals(g.Trains.Station(resortStation).cell))toResort+=ev.aux;else if(ev.cell.Equals(townStation.cell))toTown+=ev.aux;}
+                if(ev.kind==GameEventKind.CargoDelivered&&g.Trains.Train(ev.id)!=null){if(ev.cell.Equals(g.Trains.Station(resortStation).cell))toResort+=ev.aux;else if(ev.cell.Equals(townStation.cell))toTown+=ev.aux;}
         }
         Console.WriteLine($"Ski: {town.name} line carried {toResort} tourists up and {toTown} home, earning ${g.World.totalIncome-income:N0}");
         Assert(toResort>0&&toTown>0&&g.World.totalIncome>income,"Tourists ride to the resort and back home, and the line pays");

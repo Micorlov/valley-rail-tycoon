@@ -19,7 +19,7 @@ The installed editor is 6000.5.8f1; Unity 6.3 LTS compatibility has not been tes
 
 ## Physical Android smoke test — 2026-09-23
 
-- Installed `Builds/ValleyRail.apk` successfully on **Samsung SM-S731B**, **Android 16 / API 36**, physical display **2340 × 1080** in landscape.
+- Installed `Builds/TinyTrains.apk` successfully on **Samsung SM-S731B**, **Android 16 / API 36**, physical display **2340 × 1080** in landscape.
 - Launched the IL2CPP app; verified rendered terrain, buildings, river, HUD, safe-area layout, build/station mode selection, pause and menu interaction from device screenshots and ADB input.
 - Sample memory: **379,332 KB PSS (~370 MiB)** and **504,029 KB RSS (~492 MiB)** in an empty new game. This is one sample, not a maximum-load or thermal result.
 - No fatal crash or gameplay C# exception observed in the captured app-process log. Unity logs a startup `ClassNotFoundException` for optional `AssetPackManager`; startup and gameplay rendering continue. Investigate before release packaging.
@@ -70,7 +70,7 @@ Against the plan's targets: 30 FPS held throughout; simulation time stays far be
 
 ## Interactive smoke test over adb — 2026-09-24 (build of 09:20)
 
-`Builds/ValleyRail.apk` (SHA-256 `e661feaa…5bc5a`) reinstalled on the SM-S731B and driven with hold-taps, explicit down/move/up drags and screenshot checks at each step. All passed: New Game; Explore cell inspection; Build Track (8,15) → (50,15) previewed as 43 cells / $5,500 and built (money $44,500, bridge rendered, tutorial 2/5); stations at (10,15) and (48,15) ($40,500, tutorial 3/5); Small freight · Coal bought at the mine, routed to Eastbank Power, 4x; deliveries paid (+$2,280 / −$20 per min after ~40 s real time) and the tutorial ended; Save Game showed "Game saved." and Resume restored 4x; Android Back opened then closed the menu; Return to title → Load Manual Save restored the game paused at the saved money. No app exceptions in logcat; 387 MB PSS during the coal service. Screenshot: `docs/screenshots/samsung-coal-service.png`.
+`Builds/TinyTrains.apk` (SHA-256 `e661feaa…5bc5a`) reinstalled on the SM-S731B and driven with hold-taps, explicit down/move/up drags and screenshot checks at each step. All passed: New Game; Explore cell inspection; Build Track (8,15) → (50,15) previewed as 43 cells / $5,500 and built (money $44,500, bridge rendered, tutorial 2/5); stations at (10,15) and (48,15) ($40,500, tutorial 3/5); Small freight · Coal bought at the mine, routed to Eastbank Power, 4x; deliveries paid (+$2,280 / −$20 per min after ~40 s real time) and the tutorial ended; Save Game showed "Game saved." and Resume restored 4x; Android Back opened then closed the menu; Return to title → Load Manual Save restored the game paused at the saved money. No app exceptions in logcat; 387 MB PSS during the coal service. Screenshot: `docs/screenshots/samsung-coal-service.png`.
 
 One observation: the very first track drag after New Game shifted the camera by about six cells once (the line started at (14,22) instead of (8,15)); later drags did not reproduce it. It may be an input-injection artefact or a genuine first-drag issue and deserves a check with a finger.
 
@@ -80,7 +80,7 @@ The city-growth part of the Dynamic City & World Growth plan (milestones 12 and 
 
 Automated (final code): headless **531 assertions passed** (the 30-minute allocation soak still measures 40 bytes with growth running), EditMode **40 passed** (four new tests: service outgrows isolation, growth replays exactly from a save, legacy saves migrate, demolition frees a cell), PlayMode **2 passed** with the demo render capture showing both towns. Results: `docs/validation/`.
 
-Physical device (Samsung SM-S731B, `Builds/ValleyRail.apk` SHA-256 `44b8b4a35d0a35de1cbd3fc39b54af4f6dba32136bbfb0f66f2f8b3e24e0c1e5`):
+Physical device (Samsung SM-S731B, `Builds/TinyTrains.apk` SHA-256 `44b8b4a35d0a35de1cbd3fc39b54af4f6dba32136bbfb0f66f2f8b3e24e0c1e5`):
 
 - The map-version-1 autosave from the morning soak (three-line demo) loaded through the migration with no errors and both towns appeared at their day-0 size (8 houses, 420 people, "SMALL VILLAGE · POP 420").
 - At 4x with the demo's passenger line: "Willowbrook has become a Village (500 people)." appeared within the first real minute; after three real minutes Willowbrook was a Small Town of 1,540 with streets and houses clustered around its station, Oakridge a Village of ~1,180. After a reload from autosave the grown town persisted (1,980 people).
@@ -103,7 +103,7 @@ The current art is an original procedural low-poly prototype. It implements the 
 
 - Added six industries, four freight cargos, delivery-driven sawmill/refinery/steel-mill output, and map version 4; older maps retain their layouts.
 - `dotnet run --project Tests/CoreChecks.csproj`: **854 assertions passed**, including a working timber railway, processing chains, capacity limits, cargo compatibility and saves.
-- Unity Android development build succeeded (`Logs/android-industries.log`); installed `Builds/ValleyRail.apk` on device R5GYB2NHR5D with `adb install -r`.
+- Unity Android development build succeeded (`Logs/android-industries.log`); installed `Builds/TinyTrains.apk` on device R5GYB2NHR5D with `adb install -r`.
 - Launched and verified `com.valleyrail.tycoon/com.unity3d.player.UnityPlayerGameActivity` as the foreground activity; new industries visibly rendered on the device. Screenshot: `Logs/industries-device.png`.
 - No immediate crash. Unity logged a nonfatal missing optional Play Asset Delivery class during startup; gameplay remained active.
 
@@ -115,3 +115,22 @@ The current art is an original procedural low-poly prototype. It implements the 
 - Initial build encountered an unrelated temporarily missing ThemeMusic class. An isolated build was stopped once the shared dependency was ready; its temporary project was removed.
 - Successful combined Unity APK build: `Logs/android-roads.log`. The combined APK includes the terrain and concurrent road changes and was installed on R5GYB2NHR5D at 16:27.
 - Independently verified `com.valleyrail.tycoon/com.unity3d.player.UnityPlayerGameActivity` in foreground after installation, with no crash-buffer entries. Viewed expanded terrain on the device and panned into the northern mountain/lake region (`Logs/terrain-north.png`). Runtime sample: 29.9 fps, average simulation 0.02 ms, total memory 70 MB; this is a startup check, not a long performance soak.
+
+## Keeping players playing — 2026-12-05
+
+Goals that never run out, events, achievements, a daily bonus and clearer guidance (design: `PLAN.md`, "Keeping players playing").
+
+- Core checks: **46,219 assertions passed**, including endless goal sizing and turns, the town goal passed by without served towns, the savings cap, save round-trips of goals, booms and requests, fair request sizing (every sampled line meets its request untouched), the advisor's tips, achievements, the affordability hint, pay per load and the next-line suggestions (all eight build in turn until the limits).
+- Pacing (scripted players over the core): fixed goals end by about 40 game minutes and endless goals then land every 8–15 game minutes. With goals, booms, requests and achievements together, four 3-game-hour sessions had 58–65 reward moments each, never more than 9 game minutes without one, and met all 41 requests.
+- Unity EditMode **107/107 passed**; PlayMode **102 passed**, 24 explicit render tests skipped, 0 failed.
+- Physical device (Samsung SM-S731B, R5GYB2NHR5D, `Builds/TinyTrains.apk` SHA-256 `b35d676e5c24a37e1e41f38c2d05b986ef3ec72f39b454bb92f7b15aef31d91a`): installed with `adb install -r`, launched, `com.valleyrail.tycoon/com.unity3d.player.UnityPlayerGameActivity` in the foreground, no app exceptions (only the known optional `AssetPackManager` notice). Seen on the phone: terms gate → title (CONTINUE first) → AUTO ROUTE in three taps; first delivery; goals 1–7 completing with banner, confetti and fanfare; "+$" figures (gold "×2" in a boom); goal progress bar; daily bonus; advisor tip with "Tap here to see it"; a boom counting down on the money panel; a request met (+$20,000); achievements; COMPANY; HOW TO PLAY; light rail list with the reachable resort first, and SKIP THIS GOAL first (with the arrow) in a game with no town station near a venue; welcome-back arrow on ► and resume at the saved 2x.
+- Performance on the phone: 29.5–30 fps at 2x with four trains; simulation 0.03–0.06 ms average; GC collections fell from 7–12 to 3–7 per 30 s after the goal toast stopped re-laying out unchanged text.
+- Soak on the phone with all of the above active (4 trains, 2x, events and achievements running): 29.9–30 fps, simulation 0.04–0.05 ms average, Unity memory flat at about 100 MB, 13–22 GC collections per 30 s, no exceptions, empty crash buffer. The game paused when an interstitial test ad (`com.google.android.gms.ads.AdActivity`) came to the front; total PSS with that ad's WebView open was 711 MB.
+- Also seen in the device log, outside these changes: the Google Mobile Ads SDK reports `FileNotFoundException: Could not load the file 'GoogleMobileAdsNative.Common'` from `MobileAdsClient.onInitializationComplete` (an assembly the IL2CPP build may be stripping). Banners and test ads still showed.
+- Not verified on the device: the town-milestone banner (Small Town reached while unobserved), a 7-day streak, the money-losing-train tip (covered by core and PlayMode tests).
+
+## Daily-bonus reminder — 2026-12-05
+
+- Core checks: **46,228 assertions passed** (`CheckReminder`: 18:00 today only while today's bonus is unpaid and an hour or more away, else tomorrow, across a year end; day and amount in the text).
+- Unity EditMode **107/107 passed**; PlayMode **103 passed** (new `BonusRemindersToggleIsRememberedAndAndroidOnly`), 24 explicit render tests skipped, 0 failed. Run PlayMode without `-nographics`: the 4x-MSAA render tests (founding, road incidents) fail on the null graphics device.
+- Physical device (Samsung SM-S731B, Android 16, R5GYB2NHR5D, development `Builds/TinyTrains.apk` SHA-256 `a8a5d43f800e4bc73ddfef2f257e7ab627bb16f84454e4b2a2601a8996e37c1d`): Settings shows BONUS REMINDERS: ON; turning it off and on brought up "Allow Tiny Trains to send you notifications?"; after Allow, Home scheduled one `RTC_WAKEUP` alarm 20 s ahead and the notification "Tiny Trains · Your day 2 bonus of $10,000 is waiting. Keep your streak going!" (channel `daily_bonus`, app icon) appeared at 18:57; tapping it reopened `UnityPlayerGameActivity` and the notification and alarm were gone. With reminders OFF, Home scheduled nothing. APK permissions add only `POST_NOTIFICATIONS` (no boot or exact-alarm permission).

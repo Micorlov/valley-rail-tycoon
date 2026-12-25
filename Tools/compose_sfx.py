@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesize Valley Rail's sound effects.
+"""Synthesize Tiny Trains' sound effects.
 
 Every cue is built from sine partials, filtered noise and simple envelopes. Pitched cues are in D major, so they sit
 softly under the music instead of clashing with it. Only the standard library is used and each cue has its
@@ -317,6 +317,21 @@ def town_level_up(rng):
     return clip
 
 
+def goal_complete(rng):
+    """A goal is met: a short brass fanfare (D, F#, A, then a held high D) over an octave below, a bell sparkle and a
+    soft shimmer. Brighter and bolder than a town's level-up, so the reward is heard as the player's own."""
+    clip = Clip(1.9)
+    brass = ((1, 1), (2, .55), (3, .38), (4, .22), (5, .12), (6, .06))
+    for start, note, seconds in ((0, 74, .14), (.12, 78, .14), (.24, 81, .14), (.38, 86, .95)):
+        held = seconds > .5
+        clip.add(start, biquad(tone(midi_hz(note), seconds, brass, .012, .45 if held else .1, vibrato=.003 if held else 0, rate=5.5), "low", 3200), .55)
+        clip.add(start, biquad(tone(midi_hz(note - 12), seconds, brass, .015, .45 if held else .12), "low", 1800), .22)
+    for i, note in enumerate((93, 98)):
+        clip.add(.4 + i * .09, bell(midi_hz(note), 1.2, .5), .25)
+    clip.add(.38, envelope(biquad(noise(rng, .9), "high", 6000), .01, .3), .12)
+    return clip
+
+
 def error(rng):
     """Two soft, low, falling blips (A3 then F3): noticeable, never alarming."""
     clip = Clip(.4)
@@ -380,6 +395,7 @@ CUES = {
     "train_depart": (train_depart, .065),
     "train_arrive": (train_arrive, .06),
     "town_level_up": (town_level_up, .07),
+    "goal_complete": (goal_complete, .075),
     "error": (error, .06),
     "rail_loop": (rail_loop, .045),
     "siren_loop": (siren_loop, .05),

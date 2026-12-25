@@ -18,7 +18,7 @@ namespace ValleyRail
             {
                 ProducerState a = app.Game.World.producers.Find(p => p.name == start), z = app.Game.World.producers.Find(p => p.name == end);
                 if (a != null && z != null)
-                    Button(contextBody, $"SUGGESTED\n<size=75%>{start.ToUpperInvariant()} → {end.ToUpperInvariant()}</size>", () => AutoRouteQuote(a, z), new Vector2(22, -205), new Vector2(345, 84), true);
+                    Button(contextBody, $"SUGGESTED\n<size=75%>{start.ToUpperInvariant()} → {end.ToUpperInvariant()}\nABOUT ${AutoRoute.LoadPay(app.Game.Balance, a, z):N0} A LOAD</size>", () => AutoRouteQuote(a, z), new Vector2(22, -205), new Vector2(345, 120), true);
             }
             foreach (var p in AutoRoute.Origins(app.Game.World))
             {
@@ -28,11 +28,11 @@ namespace ValleyRail
         }
         void AutoRouteTo(ProducerState from)
         {
-            Context("FROM " + from.name.ToUpperInvariant(), $"Where should the {Sends(from).ToLowerInvariant()} go? Nearest first; shorter lines are cheaper.");
+            Context("FROM " + from.name.ToUpperInvariant(), $"Where should the {Sends(from).ToLowerInvariant()} go? Nearest first: shorter lines cost less to build, longer ones pay more a load.");
             foreach (var p in AutoRoute.Targets(app.Game.World, from))
             {
                 var to = p;
-                Button(contextBody, $"{p.name.ToUpperInvariant()}\n<size=75%>{p.cell.Distance(from.cell)} CELLS AWAY</size>", () => AutoRouteQuote(from, to), new Vector2(22, -205), new Vector2(345, 84));
+                Button(contextBody, $"{p.name.ToUpperInvariant()}\n<size=75%>{p.cell.Distance(from.cell)} CELLS AWAY · ABOUT ${AutoRoute.LoadPay(app.Game.Balance, from, p):N0} A LOAD</size>", () => AutoRouteQuote(from, to), new Vector2(22, -205), new Vector2(345, 84));
             }
             Button(contextBody, "BACK", AutoRouteFrom, new Vector2(22, -205), new Vector2(345, 56));
         }

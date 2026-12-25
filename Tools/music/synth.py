@@ -1,4 +1,4 @@
-"""Instruments, mixing and mastering for Valley Rail's music (standard library only, deterministic).
+"""Instruments, mixing and mastering for Tiny Trains' music (standard library only, deterministic).
 
 Every voice is `voice(note, seconds, velocity, rng) -> array('d')`: a MIDI note held for `seconds`, scaled by
 `velocity` (about 0.35 pp to 1.1 ff), with its natural release appended. Plucked and struck voices are sums of

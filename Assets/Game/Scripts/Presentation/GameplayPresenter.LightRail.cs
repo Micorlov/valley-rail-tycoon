@@ -19,20 +19,41 @@ namespace ValleyRail
         public void LightRailList()
         {
             var w = app.Game.World;
-            var venues = TramVenues.All(w);
-            // Venues with a line first, then those ready for one, then the rest; nearest name order within each.
-            venues.Sort((a, z) => Rank(a) != Rank(z) ? Rank(a).CompareTo(Rank(z)) : string.CompareOrdinal(a.name, z.name));
+            // Venues with a line first, then those a town station can reach, then the rest; name order within each.
+            var venues = new List<(TramVenue v, int rank)>();
+            foreach (var v in TramVenues.All(w))
+                venues.Add((v, v.lineId != 0 ? 0 : !v.open ? 3 : app.Game.Trams.Planner.Stations(v).Count > 0 ? 1 : 2));
+            venues.Sort((a, z) => a.rank != z.rank ? a.rank.CompareTo(z.rank) : string.CompareOrdinal(a.v.name, z.v.name));
             Context("LIGHT RAIL", LightRailSummary());
-            foreach (var v in venues)
+            readyVenue = null;
+            // The light rail goal must never hold back every goal after it: with nowhere a line can go, it can be passed by,
+            // offered first so a stuck player sees it without scrolling.
+            if (w.tutorialStep == Tutorial.LightRailGoal && w.tramLines.Count == 0 && !venues.Exists(e => e.rank <= 1))
+                Button(contextBody, "SKIP THIS GOAL\n<size=75%>NO TOWN STATION IS NEAR A VENUE YET · NO REWARD</size>", () =>
+                {
+                    // Back to browsing first (its own notice), then the skip's notice replaces it.
+                    app.ChooseTool(ToolMode.Browse);
+                    app.Perform(() =>
+                    {
+                        w.tutorialStep++;
+                        w.goalFrom = 0; // the next goal's clock starts when it is first seen
+                        return Result.Good("Goal skipped. Light rail stays in BUILD for later: build a station in a town near a stadium, beach or ski resort.");
+                    });
+                    HideContext();
+                }, new Vector2(22, -205), new Vector2(345, 84));
+            foreach (var (v, rank) in venues)
             {
                 var venue = v;
-                string state = v.lineId != 0 ? "LINE RUNNING" : v.open ? "TAP TO PLAN A LINE" : v.status.ToUpperInvariant();
-                var card = Button(contextBody, $"{v.name.ToUpperInvariant()}\n<size=75%>{TramCatalog.KindName((int)v.kind)} · {state}</size>", () => OpenVenue(venue), new Vector2(22, -205), new Vector2(345, 84), v.lineId != 0);
-                if (!v.open && v.lineId == 0)
+                string state = rank == 0 ? "LINE RUNNING" : rank == 1 ? "TAP TO PLAN A LINE" : rank == 2 ? "NEEDS A TOWN STATION NEARBY" : v.status.ToUpperInvariant();
+                var card = Button(contextBody, $"{v.name.ToUpperInvariant()}\n<size=75%>{TramCatalog.KindName((int)v.kind)} · {state}</size>", () => OpenVenue(venue), new Vector2(22, -205), new Vector2(345, 84), rank == 0);
+                if (rank >= 2)
                     Label(card).color = muted;
+                if (rank == 1 && readyVenue == null)
+                    readyVenue = card;
             }
         }
-        static int Rank(TramVenue v) => v.lineId != 0 ? 0 : v.open ? 1 : 2;
+        /// <summary>The first venue in the list a line can be planned to, for the tutorial arrow.</summary>
+        RectTransform readyVenue;
         string LightRailSummary()
         {
             var w = app.Game.World;
