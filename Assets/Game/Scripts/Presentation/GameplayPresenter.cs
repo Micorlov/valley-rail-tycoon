@@ -60,7 +60,7 @@ namespace ValleyRail
             var s = app.Game.Trains.Station(stationId);
             return s == null ? "?" : app.Game.Cargo.Producer(s.producerId).name;
         }
-        Color navy = new Color(.035f, .09f, .13f, .96f), muted = new Color(.65f, .76f, .73f), mint = new Color(.55f, .84f, .59f), cream = new Color(.96f, .94f, .85f), violet = new Color(.74f, .66f, 1f), warning = new Color(1f, .72f, .48f);
+        Color navy = new Color(.035f, .09f, .13f, .96f), muted = new Color(.65f, .76f, .73f), mint = new Color(.55f, .84f, .59f), cream = new Color(.96f, .94f, .85f), violet = new Color(.74f, .66f, 1f), warning = new Color(1f, .72f, .48f), gold = new Color(.98f, .84f, .3f);
         // True while a proposal (the AI rail fix route or a new station) is drawn on the map; any other details view clears it.
         bool aiPreview;
         public void Initialize(GameBootstrap app)
@@ -224,6 +224,8 @@ namespace ValleyRail
         void Context(string title, string details)
         {
             ClearAiPreview();
+            fastOffer = false;
+            companyOpen = false;
             Clear(contextBody);
             selectedTrain = selectedStation = selectedProducer = selectedTramLine = 0;
             stationRows.Clear();
@@ -253,6 +255,8 @@ namespace ValleyRail
             RefreshHud();
             if (context.gameObject.activeSelf && contextText)
             {
+                if (companyOpen)
+                    contextText.text = CompanyText();
                 if (selectedTrain != 0)
                 {
                     var t = app.Game.Trains.Train(selectedTrain);
@@ -465,23 +469,42 @@ namespace ValleyRail
             HideContext();
             // The title screen hides the play HUD so a previous game's figures never show behind it.
             ShowPlayHud(!start);
-            Text(menuBody, "VALLEY RAIL", new Vector2(40, -18), new Vector2(520, 56), 44, mint);
-            Text(menuBody, status ?? "A small world. A railway of your own.", new Vector2(42, -78), new Vector2(520, 54), 20, status == null ? cream : mint);
+            Text(menuBody, "TINY TRAINS", new Vector2(40, -18), new Vector2(520, 56), 44, mint);
+            // A returning player sees today's bonus waiting before they even tap CONTINUE.
+            int waiting = start && app.HasSave(true) ? GameBootstrap.BonusWaiting(DateTime.Today) : 0;
+            string line = status ?? (!start ? app.SessionSummary() : waiting > 0 ? $"Welcome back! Your daily bonus is waiting: day {waiting} in a row." : "A small world. A railway of your own.");
+            Text(menuBody, line, new Vector2(42, -78), new Vector2(520, 54), 20, status == null && waiting == 0 ? cream : mint);
             const float step = 108;
             float y = -142;
+            // A returning player's railway comes first; the title screen leaves out save slots that are still empty.
+            bool resume = start && app.HasSave(true);
             if (!start)
                 Button(menuBody, "RESUME", CloseMenu, new Vector2(40, y), new Vector2(520, 96), true);
-            else
-                Button(menuBody, "NEW GAME", () => { app.NewGame(false); app.OfferAutoRoute = true; }, new Vector2(40, y), new Vector2(520, 96), true);
+            else if (resume)
+                Button(menuBody, "CONTINUE", () => app.Load(true), new Vector2(40, y), new Vector2(520, 96), true);
+            if (start)
+            {
+                if (resume)
+                    y -= step;
+                Button(menuBody, "NEW GAME", () => { app.NewGame(false); app.OfferAutoRoute = true; }, new Vector2(40, y), new Vector2(520, 96), !resume);
+            }
             y -= step;
             Button(menuBody, start ? "EXPLORE A WORKING RAILWAY" : "SAVE GAME", () => { if (start) app.NewGame(true); else { app.Save(false); ShowMenu(false, app.Notice); } }, new Vector2(40, y), new Vector2(520, 96));
             y -= step;
-            var manualSave = Button(menuBody, app.HasSave(false) ? "LOAD MANUAL SAVE" : "NO MANUAL SAVE YET", () => app.Load(false), new Vector2(40, y), new Vector2(520, 96));
+            if (!start || app.HasSave(false))
+            {
+                var manualSave = Button(menuBody, app.HasSave(false) ? "LOAD MANUAL SAVE" : "NO MANUAL SAVE YET", () => app.Load(false), new Vector2(40, y), new Vector2(520, 96));
+                y -= step;
+                manualSave.GetComponent<Button>().interactable = app.HasSave(false);
+            }
+            if (!start)
+            {
+                var autoSave = Button(menuBody, app.HasSave(true) ? "CONTINUE AUTOSAVE" : "NO AUTOSAVE YET", () => app.Load(true), new Vector2(40, y), new Vector2(520, 96));
+                y -= step;
+                autoSave.GetComponent<Button>().interactable = app.HasSave(true);
+            }
+            Button(menuBody, "HOW TO PLAY", ShowHelp, new Vector2(40, y), new Vector2(520, 96));
             y -= step;
-            manualSave.GetComponent<Button>().interactable = app.HasSave(false);
-            var autoSave = Button(menuBody, app.HasSave(true) ? "CONTINUE AUTOSAVE" : "NO AUTOSAVE YET", () => app.Load(true), new Vector2(40, y), new Vector2(520, 96));
-            y -= step;
-            autoSave.GetComponent<Button>().interactable = app.HasSave(true);
             Button(menuBody, "SETTINGS", ShowSettings, new Vector2(40, y), new Vector2(520, 96));
             y -= step;
             if (!start)
@@ -513,6 +536,35 @@ namespace ValleyRail
             // Guidance and the bottom-right tools come back on the next LateUpdate, driven by notices and state.
             ShowPlayHud(true);
         }
+        /// <summary>HOW TO PLAY: the whole game on one page, for a player who skipped the hints or comes back after a while. Back returns to the menu.</summary>
+        public void ShowHelp()
+        {
+            Clear(menuBody);
+            menuBody.anchoredPosition = Vector2.zero;
+            menu.gameObject.SetActive(true);
+            scrim.gameObject.SetActive(true);
+            guidance.gameObject.SetActive(false);
+            app.MenuOpen = true;
+            SettingsOpen = true;
+            RecoveryOpen = false;
+            Text(menuBody, "HOW TO PLAY", new Vector2(40, -18), new Vector2(520, 56), 44, mint);
+            const string help =
+                "- AUTO ROUTE builds a whole railway: pick where it starts and where it goes. SUGGESTED is a good next line, and each destination shows what a load pays.\n" +
+                "- Freight pays when it arrives where it is used; farther pays more a load. Passengers pay both ways.\n" +
+                "- Tap a train: WAGONS carry more each trip; you can also change its destination or sell it.\n" +
+                "- Tap a station: AI UPGRADE STATION makes it load faster and helps its town grow.\n" +
+                "- Passenger and goods trains make towns grow. Tap a town and DONATE TO TOWN to speed it up.\n" +
+                "- BUILD → LIGHT RAIL runs trams from a town station to a stadium, beach or ski resort.\n" +
+                "- Goals pay rewards and never run out. Every few minutes a boom (×2 pay) or a request (deliver in time for a bonus) comes along.\n" +
+                "- Tap the money for COMPANY: earnings, achievements and tomorrow's daily bonus. Play on following days to grow it.\n" +
+                "- Drag to look around, pinch to zoom, and the round arrow turns the view. II pauses; 1x/2x sets the speed.";
+            var body = Text(menuBody, help, new Vector2(42, -84), new Vector2(520, 100), 20, cream);
+            float height = body.GetPreferredValues(help, 520, 0).y;
+            body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            float y = -84 - height - 24;
+            Button(menuBody, "BACK", () => ShowMenu(app.InMenu), new Vector2(40, y), new Vector2(520, 96), true);
+            menuBody.sizeDelta = new Vector2(0, -y + 110);
+        }
         public void ShowSettings()
         {
             Clear(menuBody);
@@ -533,9 +585,19 @@ namespace ValleyRail
             y -= step;
             Button(menuBody, "TUTORIAL HINTS: " + (app.HintsEnabled ? "ON" : "OFF"), () => { app.ToggleHints(); ShowSettings(); }, new Vector2(40, y), new Vector2(520, 96));
             y -= step;
+            if (ReminderService.Supported)
+            {
+                Button(menuBody, "BONUS REMINDERS: " + (app.RemindersEnabled ? "ON" : "OFF"), () => { app.ToggleReminders(); ShowSettings(); }, new Vector2(40, y), new Vector2(520, 96));
+                y -= step;
+            }
+            if (app.Ads.PrivacyOptionsRequired)
+            {
+                Button(menuBody, "PRIVACY & ADS", app.Ads.ShowPrivacyOptions, new Vector2(40, y), new Vector2(520, 96));
+                y -= step;
+            }
             Button(menuBody, "BACK", () => ShowMenu(app.InMenu), new Vector2(40, y), new Vector2(520, 96), true);
             y -= step;
-            Text(menuBody, $"Autosave runs every changed minute and when the app goes to the background.\nValley Rail {Application.version} · {(Debug.isDebugBuild ? "development build" : "release build")}", new Vector2(42, y - 6), new Vector2(520, 90), 18, muted);
+            Text(menuBody, $"Autosave runs every changed minute and when the app goes to the background.\nTiny Trains {Application.version} · {(Debug.isDebugBuild ? "development build" : "release build")}", new Vector2(42, y - 6), new Vector2(520, 90), 18, muted);
             menuBody.sizeDelta = new Vector2(0, -y + 100);
         }
         public void Recovery(bool auto, string error)

@@ -1,4 +1,13 @@
 {
+  "scopedRegistries": [
+    {
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com",
+      "scopes": [
+        "com.google.ads.mobile"
+      ]
+    }
+  ],
   "dependencies": {
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",
@@ -38,6 +47,8 @@
     "com.unity.inputsystem": "1.20.0",
     "com.unity.ugui": "2.0.0",
     "com.unity.test-framework": "1.6.0",
-    "com.unity.nuget.newtonsoft-json": "3.2.2"
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.google.ads.mobile": "11.7.0",
+    "com.unity.mobile.notifications": "2.4.3"
   }
 }

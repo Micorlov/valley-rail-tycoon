@@ -1,4 +1,4 @@
-# Valley Rail — implementation plan and architecture
+# Tiny Trains — implementation plan and architecture
 
 ## Scope
 
@@ -1012,3 +1012,23 @@ Continues the numbering. M17–M20 do not depend on M11/M14/M15; M17 is the mini
 | Pinch fails on some phones | SKIP STEP after 20 s; wheel in the editor; second-device check. |
 | Growth demo feels scripted | One real placement through the real candidate code, labelled as growth; the passenger chain to Ashford then drives real growth. |
 | Tutorial funds exploited | Top-up bounded per world and only while a required action is unaffordable; refunds only during guided steps. |
+
+## Keeping players playing (December 2026)
+
+Goal: a new player understands the game faster, every few minutes something good happens, and there is always a next target.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Goals never run out | `Core/Tutorial.cs` | Eleven fixed goals (first goal 150 units, savings $500,000, then upgrade a station and gift a town), then endless goals in turn: earn, residents, deliver, save. Each is sized when it begins from current income (about ten minutes away) and pays about three minutes of income; `goalFrom/goalTarget/goalReward` persist. A town goal is passed by while no train serves a town; a savings target never exceeds the int money cap. Finished saves (step 0, 2,000+ delivered, not the demo) pick them up. A goal asking for one particular thing passes by after 60 game minutes (`Patience`, clock in `goalFrom`). |
+| Always a next line | `Tutorial.Suggested/Next` | After the guided lines, AUTO ROUTE's SUGGESTED offers a curated next line whose start no train serves, until the 12-train/24-station limits. Allocation-free: the arrow asks every frame. |
+| Light rail never blocks | `GameplayPresenter.LightRail.cs` | Venues a town station can reach are listed first, with the arrow on them; with none reachable at the light rail goal, SKIP THIS GOAL (no reward). |
+| Advisor | `Core/Advisor.cs`, `GameBootstrap.Advise` | Every two minutes with hints on, once per place: stranded cargo at a station, a line that cannot keep up (wagons), a train losing money over a year, an affordable service area, money for the next line (not during a savings goal). AUTO ROUTE says how long an unaffordable line is at current income. |
+| Booms and requests | `Core/Booms.cs` | Every ~6 game minutes, at a place a running train delivers to: a boom (double pay for 3 game minutes) or a request (about 70% of what the line can bring in 5 game minutes, 50% for passengers, from trip time and supply shared between the trains loading there, for about three minutes' income). A scripted 3-hour session over four seeds met all 41 requests and never went more than 9 game minutes without a reward. Persisted, timed in ticks, one at a time. |
+| Feedback | `GameplayPresenter.Effects.cs` | "+$" figures over paying stations (gold and "×2" in a boom), money punch, queued banners with confetti for the first delivery, goals, town milestones, booms, bonus and lifetime earnings milestones. `goal_complete` fanfare (`Tools/compose_sfx.py`); rewards are heard at any zoom. |
+| Coming back | `GameBootstrap.DailyBonus`, `GameplayPresenter.Company.cs` | Daily bonus (PlayerPrefs, streak up to 7, never in the demo, clock-back safe); COMPANY window from the money panel with tomorrow's bonus; title leads with CONTINUE; a loaded game welcomes the player and points at ►. |
+| Bonus reminder | `Core/Reminder.cs`, `ReminderService` | Android only (`com.unity.mobile.notifications` 2.4.3): on going to the background, one local notification at 18:00 (today while today's bonus is unpaid and an hour or more away, else tomorrow) with the day and amount waiting; cancelled (scheduled and shown) on return. Only after a bonus has been paid; POST_NOTIFICATIONS asked once, 4 s after a bonus; Settings → Bonus reminders (PlayerPrefs `reminders`, default on). Inexact alarm, no boot receiver: a reboot drops it until the next session. Development builds fire after 20 s. |
+| Achievements | `Core/Badges.cs` | Nineteen badges read from the world and the streak (no save data); listed in COMPANY, celebrated once per session baseline. |
+| Fewer dead ends | `Simulation.cs` | Trains stopped for funds restart once money comes in; `Credit` clamps at `int.MaxValue`. |
+| Ads | `GameBootstrap` | No goal interstitial until the light rail goal is done, and each one waits 3.5 s so the banner is seen first. Banner and rewarded ads unchanged. |
+
+Tests: core suite (goals, advisor, booms, saves), EditMode `RewardTests`, PlayMode `HudTests` (banners, queue, figures, daily bonus, COMPANY, tap-to-see, resume arrow, first delivery) and `LightRailTests` (skip). Pacing was measured with a scripted player over eight game hours: endless goals land every 8–15 game minutes.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose Valley Rail's city launcher icon: Oakridge's stadium beside its skyscrapers, lettered CITY and VALLEY RAIL.
+"""Compose Tiny Trains' city launcher icon: Oakridge's stadium beside its skyscrapers, lettered CITY and TINY TRAINS.
 
 The explicit PlayMode test ValleyRail.Tests.AppIconRenderTests.RendersTheStadiumSkylineForTheCityIcon renders the grown
 world the commercial was filmed in (Tests/Fixtures/phone-stadium.json) from the game's own isometric camera, with the
@@ -38,8 +38,8 @@ WHITE, MINT, INK = (255, 255, 255), (132, 216, 146), (14, 24, 30)
 # Lettering as shares of the face: (text, colour, centre x, centre y, width). Each word is sized to its width, outline
 # included. Square masks show the corners, so the name runs nearly edge to edge; a circle cuts them, so the adaptive
 # layer sets both words narrower and nearer the middle, inside the 66 dp safe circle.
-SQUARE_LETTERING = [("CITY", MINT, 0.735, 0.13, 0.44), ("VALLEY RAIL", WHITE, 0.5, 0.875, 0.93)]
-ROUND_LETTERING = [("CITY", MINT, 0.655, 0.225, 0.33), ("VALLEY RAIL", WHITE, 0.5, 0.765, 0.72)]
+SQUARE_LETTERING = [("CITY", MINT, 0.735, 0.13, 0.44), ("TINY TRAINS", WHITE, 0.5, 0.875, 0.93)]
+ROUND_LETTERING = [("CITY", MINT, 0.655, 0.225, 0.33), ("TINY TRAINS", WHITE, 0.5, 0.765, 0.72)]
 OUTLINE, SHADOW_BLUR, SHADOW_ALPHA = 0.06, 0.05, 200  # as shares of the point size
 
 

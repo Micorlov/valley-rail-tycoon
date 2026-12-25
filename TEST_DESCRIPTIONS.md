@@ -1,4 +1,4 @@
-# Valley Rail test descriptions
+# Tiny Trains test descriptions
 
 This file translates the automated checks into readable test cases. The complete run passed **17,454 assertions**.
 
@@ -182,36 +182,72 @@ This file translates the automated checks into readable test cases. The complete
 149. Start the tutorial at step 1.
 150. Fast-forward tutorial steps after completed construction.
 151. Complete the tutorial after the first delivery.
-152. End the tutorial with no remaining tutorial text.
+152. Ask for a station upgrade and a gift to a town after the savings goal, then follow with endless goals that never run out.
+153. Offer the next good line in AUTO ROUTE after the guided lines, every one of which builds, until the limits are reached.
+154. Price a full load for each AUTO ROUTE destination, more for a farther one.
+155. Offer to skip the light rail goal only while no town station is near a venue (PlayMode list).
+156. Size each endless goal from the company's current income (about ten minutes of play) and pay about three minutes of income.
+157. Take turns between earning, town residents, deliveries and savings; skip the town goal while no train serves a town.
+158. Give saves that finished every goal the endless goals.
+159. Pass by a goal that asks for one particular thing after 60 game minutes, with no reward; savings and deliveries always wait.
+160. Restart a train stopped for funds as soon as money comes in.
+161. Advise once per place about cargo stranded at a station, then about a line that cannot keep up; stay quiet in a new game and for a served sawmill.
+162. Advise about a train that costs more than it earns over a year, and tell an unaffordable AUTO ROUTE line how many game minutes away it is (nothing when nothing is earned).
+163. Advise buying an open highway service area once it is affordable, at the game's own price and income.
+164. Count goals met at once, and give the Small Town goal a progress measure.
+165. Start a boom only where a running train delivers, pay exactly double there while it lasts, then wait out a quiet spell; keep booms and endless goals through a save.
+166. Ask for a fair delivery where a train delivers (every sampled line meets its request untouched), pay the reward when they arrive in time, clear without pay when late, and keep a request through a save; count met requests (not missed ones) for the 5/25 requests achievements, and keep the count through a save.
+167. Open COMPANY from the money panel with live money, towns and the daily bonus streak (PlayMode).
+168. Read achievements from the world: none in a new game, the first delivery once paid, town levels and the 7-day streak, and the 10/25/50 goals-met badges.
+169. Let a notice about a place take a tap that flies the camera there, and let ordinary notices pass taps to the map (PlayMode).
+170. Keep a short notice up for 4 s and a long tip longer (about 18 letters a second, at most 10 s) (PlayMode).
+171. Queue a second celebration behind the first instead of replacing it (PlayMode).
+172. Celebrate meeting the last fixed goal with its own banner, with the first endless goal already up (PlayMode).
+173. Float a countdown marker over a boom's station, and remove it when the boom ends (PlayMode).
+174. Point at ► in a paused, just-loaded game until it runs (PlayMode).
+175. Open HOW TO PLAY from the menu, and return to the menu with Back (PlayMode).
+176. Celebrate lifetime earnings at 1, 2.5 and 5 of each power of ten from $100,000 without overflow (EditMode).
+177. Stop money at the int cap instead of overflowing.
+178. Celebrate a met goal with a banner and confetti that never take a tap (PlayMode).
+179. Show a rising "+$" figure for a delivery on screen, and nothing for one off screen (PlayMode).
+180. Pay a daily bonus once a day after the guided steps, doubling on day two, resetting after a missed day, ignoring a clock set back and topping out at seven days (PlayMode).
+181. Tell the title screen which day's bonus is waiting: none once paid, day 2 tomorrow, day 1 after a missed day; keep the best streak after a miss (PlayMode).
 
 ## Android smoke verification
 
-153. Build the Android development APK successfully.
-154. Install the APK on the connected physical Android device.
-155. Launch `com.valleyrail.tycoon` successfully.
-156. Keep `UnityPlayerGameActivity` in the foreground.
-157. Confirm no immediate crash or crash-buffer entry.
-158. Render and inspect the expanded terrain map.
-159. Pan into the northern mountain and lake region.
-160. Observe approximately 29.9 FPS, 0.02 ms average simulation time and 70 MB total memory in the startup sample.
+182. Build the Android development APK successfully.
+183. Install the APK on the connected physical Android device.
+184. Launch `com.valleyrail.tycoon` successfully.
+185. Keep `UnityPlayerGameActivity` in the foreground.
+186. Confirm no immediate crash or crash-buffer entry.
+187. Render and inspect the expanded terrain map.
+188. Pan into the northern mountain and lake region.
+189. Observe approximately 29.9 FPS, 0.02 ms average simulation time and 70 MB total memory in the startup sample.
 
 ## Light rail to stadiums, beaches and ski resorts
 
-161. List every stadium, beach (open once its car park is finished) and ski resort as a light rail venue.
-162. Offer the nearest town railway stations for a line, and refuse freight stations.
-163. Plan a line that starts straight on the station forecourt, ends straight beside the venue, and keeps off buildings, hills, water, stations and car parks.
-164. Quote an unaffordable line's full price, and charge exactly the quoted price when it is built.
-165. Fell the trees on the route and mark the tram cells; refuse a second line to the same venue.
-166. Let heavy track cross a line only straight over at right angles, never along it or through a stop.
-167. Refuse stations on tram cells, and refuse bulldozing a station or stadium a line serves.
-168. Send 25% of the passengers a train unloads at the station to the tram, carrying the rounding over.
-169. Book tram fares as income on the line's accounts and charge each tram's running cost a minute.
-170. Keep every tram at least the safe gap from the next one, and stop the trams without funds.
-171. Never let a tram enter a railway crossing while a train is near, and still cross between trains.
-172. Save and load lines exactly; load older saves with no lines; reject corrupt lines; idle a line whose station is gone.
-173. Replay light rail exactly after a save, and refund half when a line is removed.
-174. Keep town buildings off tram cells while towns grow for 20,000 ticks.
-175. Build a line from the BUILD tray's LIGHT RAIL panel and run a three-section tram on it with no physics components (PlayMode).
+190. List every stadium, beach (open once its car park is finished) and ski resort as a light rail venue.
+191. Offer the nearest town railway stations for a line, and refuse freight stations.
+192. Plan a line that starts straight on the station forecourt, ends straight beside the venue, and keeps off buildings, hills, water, stations and car parks.
+193. Quote an unaffordable line's full price, and charge exactly the quoted price when it is built.
+194. Fell the trees on the route and mark the tram cells; refuse a second line to the same venue.
+195. Let heavy track cross a line only straight over at right angles, never along it or through a stop.
+196. Refuse stations on tram cells, and refuse bulldozing a station or stadium a line serves.
+197. Send 25% of the passengers a train unloads at the station to the tram, carrying the rounding over.
+198. Book tram fares as income on the line's accounts and charge each tram's running cost a minute.
+199. Report every tram fare as a delivery at its tram stop, so fares chime and show their "+$".
+200. Keep every tram at least the safe gap from the next one, and stop the trams without funds.
+201. Never let a tram enter a railway crossing while a train is near, and still cross between trains.
+202. Save and load lines exactly; load older saves with no lines; reject corrupt lines; idle a line whose station is gone.
+203. Replay light rail exactly after a save, and refund half when a line is removed.
+204. Keep town buildings off tram cells while towns grow for 20,000 ticks.
+205. Build a line from the BUILD tray's LIGHT RAIL panel and run a three-section tram on it with no physics components (PlayMode).
+
+## Bonus reminders
+
+206. Schedule the daily-bonus reminder for 18:00 today only while today's bonus is unpaid and an hour or more away, otherwise 18:00 tomorrow (across a year end too), and name the streak day and amount, never a streak on day 1.
+207. Remember the Bonus reminders setting like Sound and Music, and show its Settings button only on Android (PlayMode).
+208. On the phone (development build): after a paid bonus Android asks for notification permission; leaving the game posts the reminder about 20 seconds later; coming back clears it.
 
 ## Reproduction command
 

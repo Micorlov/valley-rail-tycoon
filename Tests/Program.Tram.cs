@@ -114,14 +114,16 @@ partial class Program
         // Running: fares both ways, visitors, trams add up, costs.
         g.World.cities.ForEach(c=>{});g.Balance.city.growthEnabled=false;
         var town=g.Cargo.Producer(5);
-        long income0=g.World.totalIncome;
+        long income0=g.World.totalIncome,farePaid=0;
         for(int i=0;i<3600;i++)
         {
             g.Step();
+            foreach(var ev in Drain(g))if(ev.kind==GameEventKind.CargoDelivered&&line.cells.Contains(ev.cell))farePaid+=ev.value;
             Assert(town.inventory<=town.storage&&line.waitingOut<=TramCatalog.QueueCap&&line.waitingBack<=TramCatalog.QueueCap,"Queues stay within their caps");
         }
         var profit=line.accounts.LastYear(g.World.tick);
         Assert(profit.income>0&&g.World.totalIncome-income0==profit.income,"Tram fares are income, booked to the line: "+profit.income);
+        Assert(farePaid==profit.income,"Every fare is reported as a delivery at a tram stop (coins and +$ figures): "+farePaid+" of "+profit.income);
         Assert(line.visitors>0||line.waitingBack>0,"Riders reach the venue");
         Assert(profit.cost==3*TramCatalog.RunningCost,"One tram costs its running cost a minute: "+profit.cost);
         SaveService.Validate(g.World,g.Balance);

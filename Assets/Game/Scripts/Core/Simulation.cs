@@ -19,7 +19,8 @@ namespace ValleyRail.Core
         }
         public static void Credit(WorldState w, int amount, bool delivery)
         {
-            w.money += amount;
+            // Money is an int and a negative balance fails save validation: a very rich company stops at the cap instead.
+            w.money = (int)Math.Min((long)w.money + amount, int.MaxValue);
             if (delivery)
             {
                 w.totalIncome += amount;
@@ -121,11 +122,12 @@ namespace ValleyRail.Core
                 return;
             var origin = Producer(t.origin);
             // Freight forwarded from a city was partly paid on drop-off; this pays the rest of the fare from its source.
-            int units = t.units, revenue = Math.Max(0, units * b.CargoRate(t.cargo) * Math.Max(1, origin.cell.Distance(p.cell)) - t.prepaid);
+            int units = t.units, revenue = Booms.Pay(w, p.id, Math.Max(0, units * b.CargoRate(t.cargo) * Math.Max(1, origin.cell.Distance(p.cell)) - t.prepaid));
             t.prepaid = 0;
             EconomyService.Credit(w, revenue, true);
             t.accounts.Record(w.tick, revenue, 0);
             w.delivered += units;
+            Booms.Delivered(w, p.id, t.cargo, units);
             Receive(p, t.cargo, units);
             // Some of the passengers change here to the station's light rail lines.
             TramLines.Arrive(w, at, t.cargo, units);
@@ -468,6 +470,9 @@ namespace ValleyRail.Core
         {
             foreach (var t in w.trains)
             {
+                // A train stopped for funds carries on by itself once money comes in (a sale, a goal reward, a service area's takings).
+                if (t.state == ServiceState.InsufficientFunds && w.money > 0)
+                    t.state = t.dwell > 0 ? ServiceState.Loading : ServiceState.Travelling;
                 if (t.state != ServiceState.Loading && t.state != ServiceState.Travelling)
                     continue;
                 if (w.money == 0)

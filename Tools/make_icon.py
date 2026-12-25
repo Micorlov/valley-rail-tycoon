@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compose Valley Rail's launcher icon: the red steam engine charging out of Sunvale's skyline at sunset.
+"""Compose Tiny Trains' launcher icon: the red steam engine charging out of Sunvale's skyline at sunset.
 
 The explicit PlayMode test ValleyRail.Tests.AppIconRenderTests opens the player's grown downtown fixture and renders,
 from one low camera, the city with its ground and track (Logs/icon-city-scene-*.png) and the engine alone

@@ -10,7 +10,7 @@ namespace ValleyRail.Editor
     public static class ProjectSetup
     {
         static readonly string[] Scenes = { "Assets/Game/Scenes/Bootstrap.unity", "Assets/Game/Scenes/MainMenu.unity", "Assets/Game/Scenes/Game.unity" };
-        [MenuItem("Valley Rail/Configure Project")]
+        [MenuItem("Tiny Trains/Configure Project")]
         public static void Configure()
         {
             AssetDatabase.Refresh();
@@ -53,8 +53,8 @@ namespace ValleyRail.Editor
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
             QualitySettings.vSyncCount = 0;
-            PlayerSettings.companyName = "Valley Rail";
-            PlayerSettings.productName = "Valley Rail";
+            PlayerSettings.companyName = "Tiny Trains";
+            PlayerSettings.productName = "Tiny Trains";
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.valleyrail.tycoon");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -135,14 +135,14 @@ namespace ValleyRail.Editor
             }
             PlayerSettings.SetPlatformIcons(target, adaptive, layered);
         }
-        [MenuItem("Valley Rail/Build Android APK (development)")]
+        [MenuItem("Tiny Trains/Build Android APK (development)")]
         public static void BuildAndroid() => BuildAndroid(false);
         /// <summary>
         /// Release build: no development flag or debugger, signed with the keystore named by VALLEY_KEYSTORE,
         /// VALLEY_KEYSTORE_PASS, VALLEY_KEY_ALIAS and VALLEY_KEY_PASS. VALLEY_AAB=1 produces an app bundle for the store.
         /// Secrets are read from the environment only and cleared from the player settings afterward.
         /// </summary>
-        [MenuItem("Valley Rail/Build Android Release")]
+        [MenuItem("Tiny Trains/Build Android Release")]
         public static void BuildAndroidRelease() => BuildAndroid(true);
         static void BuildAndroid(bool release)
         {
@@ -150,7 +150,7 @@ namespace ValleyRail.Editor
             Directory.CreateDirectory("Builds");
             bool bundle = release && System.Environment.GetEnvironmentVariable("VALLEY_AAB") == "1";
             EditorUserBuildSettings.buildAppBundle = bundle;
-            string output = release ? (bundle ? "Builds/ValleyRail-release.aab" : "Builds/ValleyRail-release.apk") : "Builds/ValleyRail.apk";
+            string output = release ? (bundle ? "Builds/TinyTrains-release.aab" : "Builds/TinyTrains-release.apk") : "Builds/TinyTrains.apk";
             var type = System.Type.GetType("UnityEditor.Android.AndroidExternalToolsSettings, UnityEditor.Android.Extensions", true);
             string[] properties = { "sdkRootPath", "ndkRootPath", "jdkRootPath" };
             string[] variables = { "VALLEY_ANDROID_SDK", "VALLEY_ANDROID_NDK", "VALLEY_JAVA_HOME" };
@@ -207,7 +207,7 @@ namespace ValleyRail.Editor
             PlayerSettings.Android.keyaliasName = "";
             PlayerSettings.Android.useCustomKeystore = false;
         }
-        const string MacApp = "Builds/Mac/Valley Rail.app";
+        const string MacApp = "Builds/Mac/Tiny Trains.app";
         // macOS player: borderless full screen at the display's resolution, which Ctrl+Cmd+F or the green button turns into a
         // resizable window; one universal Mono binary for Intel and Apple silicon (the Mac IL2CPP module is not installed);
         // Retina rendering; the launcher art on Apple's rounded-square grid as the Dock icon. Standalone-only settings, so
@@ -246,11 +246,11 @@ namespace ValleyRail.Editor
             PlayerSettings.SetIcons(standalone, icons, IconKind.Application);
         }
         /// <summary>
-        /// The macOS game at Builds/Mac/Valley Rail.app. Unity signs it ad hoc, so it runs on this Mac; other Macs need a
+        /// The macOS game at Builds/Mac/Tiny Trains.app. Unity signs it ad hoc, so it runs on this Mac; other Macs need a
         /// Developer ID signature and notarization. The editor returns to its previous target (Android) afterwards, so the
         /// phone builds that follow do not pay for another platform switch.
         /// </summary>
-        [MenuItem("Valley Rail/Build macOS App")]
+        [MenuItem("Tiny Trains/Build macOS App")]
         public static void BuildMac()
         {
             Configure();

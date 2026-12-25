@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The trailer's title slam: VALLEY RAIL in steel letters with a red bevel, and the coming-soon line, drawn with Pillow
+"""The trailer's title slam: TINY TRAINS in steel letters with a red bevel, and the coming-soon line, drawn with Pillow
 on a transparent 1920x1080 card (ffmpeg's drawtext is missing from Homebrew builds).
 
     python3 Tools/trailer/cards.py [--out DIR]   -> DIR/cards/title.png
@@ -58,7 +58,7 @@ def layer(mask, at, blur=0, grow=0):
 
 def title_card():
     card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    mask = text_mask("VALLEY RAIL", ImageFont.truetype(TITLE_FONT, 250), 18)
+    mask = text_mask("TINY TRAINS", ImageFont.truetype(TITLE_FONT, 250), 18)
     x, y = (W - mask.width) // 2, H // 2 - mask.height // 2 - 60
     card.paste((0, 0, 0, 200), (0, 0), layer(mask, (x + 14, y + 18), blur=18))
     card.paste(RED + (255,), (0, 0), layer(mask, (x + 7, y + 9)))

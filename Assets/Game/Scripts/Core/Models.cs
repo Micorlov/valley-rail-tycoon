@@ -192,6 +192,16 @@ namespace ValleyRail.Core
         public string mapId = "green-valley"; public int mapVersion = SaveMigration.CurrentMapVersion, nextId = 10, nextTrainNumber = 1, revision, speed = 1, money = 50000;
         public long tick, delivered, totalIncome, totalExpenses;
         public int tutorialStep = 1, cityRevision;
+        /// <summary>The endless goal under way (Tutorial): its progress figure when it began, the figure to reach and its reward. Target 0 until one begins.</summary>
+        public long goalFrom, goalTarget; public int goalReward;
+        /// <summary>The place whose deliveries pay double (Booms) and the tick it ends. 0 when none has run; older saves load as 0.</summary>
+        public int boomProducer; public long boomUntil;
+        /// <summary>A request under way (Booms.Request): where, which cargo (as int), how many units, how many arrived, the reward and the end tick. Producer 0 when none.</summary>
+        public int requestProducer, requestCargo, requestUnits, requestDone, requestReward; public long requestUntil;
+        /// <summary>Requests delivered in time over the whole game (an achievement counts them). Older saves load as 0.</summary>
+        public int requestsMet;
+        /// <summary>The EXPLORE showcase: it pays no daily bonus and never starts goals. Older saves load as false.</summary>
+        public bool demo;
         // Town layout generation (CityLayout.Current). Older saves load as 0 and are re-laid out once.
         public int cityLayout;
         // Highway route generation (CitySimulation.RoadLayout). Older saves load as 0 and are straightened once.

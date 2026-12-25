@@ -291,7 +291,7 @@ namespace ValleyRail.Tests
             Assert.That(new GameSession(legacy, new Balance()).Trains.Train(40).number, Is.EqualTo(1));
         }
         [Test]
-        public void TutorialFollowsWorldStateAndEndsAfterFirstDeliveries()
+        public void TutorialFollowsWorldStateAndGoalsNeverRunOut()
         {
             Assert.That(game.World.tutorialStep, Is.EqualTo(1));
             Assert.That(Tutorial.Text(game.World), Does.StartWith("1/5"));
@@ -302,7 +302,7 @@ namespace ValleyRail.Tests
                 game.Step();
             Tutorial.Advance(game.World);
             Assert.That(game.World.tutorialStep, Is.EqualTo(Tutorial.FirstGoal));
-            Assert.That(Tutorial.Text(game.World), Does.StartWith("GOAL 1/9"));
+            Assert.That(Tutorial.Text(game.World), Does.StartWith("GOAL 1/11"));
             int money = game.World.money;
             game.World.delivered = Tutorial.DeliveryGoal;
             Assert.That(Tutorial.Advance(game.World), Is.EqualTo(Tutorial.Reward(Tutorial.FirstGoal)), "a goal pays its reward once");
@@ -310,10 +310,10 @@ namespace ValleyRail.Tests
             Assert.That(game.World.tutorialStep, Is.EqualTo(Tutorial.FirstGoal + 1));
             Assert.That(Tutorial.Advance(game.World), Is.EqualTo(0));
             game.World.tutorialStep = Tutorial.LastGoal;
-            game.World.money = Tutorial.BankGoal;
-            Assert.That(Tutorial.Advance(game.World), Is.EqualTo(Tutorial.Reward(Tutorial.LastGoal)));
-            Assert.That(game.World.tutorialStep, Is.EqualTo(0));
-            Assert.That(Tutorial.Text(game.World), Is.Null);
+            game.World.cities[0].fund = 1000;
+            Assert.That(Tutorial.Advance(game.World), Is.EqualTo(Tutorial.Reward(Tutorial.LastGoal)), "a gift to a town meets the last fixed goal");
+            Assert.That(game.World.tutorialStep, Is.EqualTo(Tutorial.EndlessGoal), "endless goals follow the last one");
+            Assert.That(Tutorial.Text(game.World), Does.StartWith("GOAL 12 · $"));
         }
         [Test]
         public void InvalidStationPlacementsAreRejectedWithoutSideEffects()

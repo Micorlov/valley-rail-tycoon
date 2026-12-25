@@ -11,6 +11,7 @@ partial class Program
     static void Assert(bool condition,string message){checks++;if(!condition)throw new Exception(message);}
     static int OK(Result r){Assert(r.ok,r.message);return r.id;}
     static GameSession New()=>new GameSession(WorldState.New(new Balance()),new Balance());
+    static WorldState bsCopy(WorldState w){var c=new SaveService(Path.GetTempPath(),new Codec(),new Balance());return c.RestoreSnapshot(c.CaptureSnapshot(w));}
     static void Track(GameSession g,Cell a,Cell b){var p=g.Build.Preview(a,b);Assert(p.valid,p.reason);OK(g.Build.CommitBuild(p));}
     static (int a,int b,int train) Coal(GameSession g)
     {Track(g,new Cell(8,15),new Cell(50,15));int a=OK(g.Stations.Place(new Cell(10,15),1)),b=OK(g.Stations.Place(new Cell(48,15),2));int t=OK(g.Trains.Buy(a,0,Cargo.Coal));OK(g.Trains.AssignRoute(t,a,b));return(a,b,t);}
@@ -909,6 +910,7 @@ partial class Program
         CheckTownTrams();
         CheckServiceSales();
         CheckCampsites();
+        CheckReminder();
         var g=New();var route=Coal(g);Assert(g.World.money==50000-(40*100+1500)-4000-8000,"Construction accounting");
         Assert(!g.Trains.Buy(route.b,0,Cargo.Coal).ok,"Second train rejected");
         var p=g.Build.Preview(new Cell(10,12),new Cell(48,12));Assert(!p.valid,"Blocked building");
@@ -936,7 +938,7 @@ partial class Program
         if(train.units>0){OK(goods.Trains.Resume(gt));OK(goods.Trains.ReturnToStation(gt));for(int i=0;i<1200&&train.state!=ServiceState.Parked;i++)goods.Step();}
         Assert(train.units==0,"Return unloads without reloading");OK(goods.Trains.ClearRoute(gt));Assert(!goods.Build.Bulldoze(goods.Trains.Station(train.stationId).cell).ok,"Occupied station protected");OK(goods.Trains.Sell(gt));
         var bridge=New();Track(bridge,new Cell(28,15),new Cell(34,15));int before=bridge.World.money;OK(bridge.Build.Bulldoze(new Cell(31,15)));Assert(bridge.Network.At(new Cell(30,15))==null&&bridge.Network.At(new Cell(32,15))==null,"Bridge removed atomically");Assert(bridge.World.money==before+750,"Bridge refund once");
-        var broke=New();var br=Coal(broke);broke.World.money=0;broke.Step();Assert(broke.Trains.Train(br.train).state==ServiceState.InsufficientFunds,"Zero funds stop services");OK(broke.Trains.Sell(br.train));Assert(broke.World.money==4000,"Sale recovers insolvency");
+        var broke=New();var br=Coal(broke);broke.World.money=0;broke.Step();Assert(broke.Trains.Train(br.train).state==ServiceState.InsufficientFunds,"Zero funds stop services");broke.World.money=500;broke.Step();Assert(broke.Trains.Train(br.train).state==ServiceState.Loading||broke.Trains.Train(br.train).state==ServiceState.Travelling,"A train stopped for funds restarts by itself once money comes in");broke.World.money=0;broke.Step();OK(broke.Trains.Sell(br.train));Assert(broke.World.money==4000,"Sale recovers insolvency");
         var duplicate=New();duplicate.World.producers[1].id=1;rejected=false;try{SaveService.Validate(duplicate.World,duplicate.Balance);}catch{rejected=true;}Assert(rejected,"Duplicate IDs rejected");
         var returning=New();var rr=Coal(returning);OK(returning.Trains.ReturnToStation(rr.train));
         for(int i=0;i<1200&&returning.Trains.Train(rr.train).state!=ServiceState.Parked;i++)returning.Step();
@@ -985,15 +987,102 @@ partial class Program
         // The guided steps follow world state, fast-forward through completed work, and end after the first deliveries.
         var tut=New();Assert(tut.World.tutorialStep==1&&Tutorial.Text(tut.World).StartsWith("1/5"),"Tutorial starts at step 1");
         Coal(tut);Tutorial.Advance(tut.World);Assert(tut.World.tutorialStep==5,"Tutorial fast-forwards through completed steps: "+tut.World.tutorialStep);
-        for(int i=0;i<1200;i++)tut.Step();Tutorial.Advance(tut.World);Assert(tut.World.tutorialStep==Tutorial.FirstGoal&&Tutorial.Text(tut.World).StartsWith("GOAL 1/9"),"First delivery completes the guided steps and opens the goals");
+        for(int i=0;i<1200;i++)tut.Step();Tutorial.Advance(tut.World);Assert(tut.World.tutorialStep==Tutorial.FirstGoal&&Tutorial.Text(tut.World).StartsWith("GOAL 1/11"),"First delivery completes the guided steps and opens the goals");
         int tutMoney=tut.World.money;tut.World.delivered=Tutorial.DeliveryGoal;Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(6)&&Tutorial.Reward(6)>0&&tut.World.money==tutMoney+Tutorial.Reward(6)&&tut.World.tutorialStep==Tutorial.FirstGoal+1&&Tutorial.Advance(tut.World)==0,"A goal pays its reward once and moves on");
-        tut.World.tutorialStep=10;tut.World.tramLines.Add(new TramLineState());Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(10)&&tut.World.tutorialStep==11&&Tutorial.Text(tut.World).StartsWith("GOAL 6/9"),"Light rail opens the long-term goals");
-        tut.World.tutorialStep=Tutorial.LastGoal;tut.World.money=Tutorial.BankGoal;Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(Tutorial.LastGoal),"The last goal pays at $1,000,000");Assert(tut.World.tutorialStep==0&&Tutorial.Text(tut.World)==null,"Tutorial ends after the last goal and has no text");
+        tut.World.tutorialStep=10;tut.World.tramLines.Add(new TramLineState());Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(10)&&tut.World.tutorialStep==11&&Tutorial.Text(tut.World).StartsWith("GOAL 6/11"),"Light rail opens the long-term goals");
+        tut.World.tutorialStep=Tutorial.BankStep;tut.World.money=Tutorial.BankGoal;Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(Tutorial.BankStep)&&Tutorial.Text(tut.World).StartsWith("GOAL 10/11")&&Tutorial.Text(tut.World).Contains("AI UPGRADE STATION"),"The savings goal pays at $500,000 and asks for a station upgrade");
+        Assert(Tutorial.Advance(tut.World)==0,"The upgrade goal waits for an upgraded station");var advice=tut.Upgrades.Recommend(tut.World.stations[0].id);OK(tut.Upgrades.Apply(tut.World.stations[0].id,advice.level,advice.length,advice.platforms));
+        Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(15)&&Tutorial.Text(tut.World).StartsWith("GOAL 11/11")&&Tutorial.Text(tut.World).Contains("DONATE TO TOWN"),"Upgrading a station meets its goal and asks for a gift to a town");
+        Assert(Tutorial.Advance(tut.World)==0,"The gift goal waits for a gift");OK(tut.Cities.Donate(tut.World.cities[0].producerId,10000));
+        Assert(Tutorial.Advance(tut.World)==Tutorial.Reward(Tutorial.LastGoal),"A gift meets the last fixed goal");Assert(tut.World.tutorialStep==Tutorial.EndlessGoal&&Tutorial.Text(tut.World).StartsWith("GOAL 12 · $")&&Tutorial.Text(tut.World).Contains("Earn $"),"Endless goals follow the last goal: "+Tutorial.Text(tut.World));
+        // Endless goals: earnings, residents, deliveries and savings in turn, each sized from the company's income when it begins.
+        int e0=Tutorial.EndlessGoal;Assert(Tutorial.Kind(e0)==Tutorial.Endless.Earn&&Tutorial.Kind(e0+1)==Tutorial.Endless.Residents&&Tutorial.Kind(e0+2)==Tutorial.Endless.Deliver&&Tutorial.Kind(e0+3)==Tutorial.Endless.Bank&&Tutorial.Kind(e0+4)==Tutorial.Endless.Earn,"Endless goals take turns");
+        long earnFrom=tut.World.goalFrom,earnGain=tut.World.goalTarget-tut.World.goalFrom;int endlessReward=tut.World.goalReward;
+        Assert(earnFrom==tut.World.totalIncome&&earnGain>=25000&&endlessReward>=10000,"An earnings goal starts from today's income: +"+earnGain+" for $"+endlessReward);
+        tut.World.totalIncome+=earnGain-1;Assert(Tutorial.Advance(tut.World)==0&&tut.World.tutorialStep==e0,"An endless goal waits for its target");
+        tut.World.tramLines.Clear();tut.World.totalIncome++;int endlessMoney=tut.World.money;Assert(Tutorial.Advance(tut.World)==endlessReward&&tut.World.money==endlessMoney+endlessReward,"An endless goal pays its reward");
+        Assert(tut.World.tutorialStep==e0+2&&Tutorial.Kind(tut.World.tutorialStep)==Tutorial.Endless.Deliver,"The town goal is skipped while no train serves a town: step "+tut.World.tutorialStep);
+        Assert(Tutorial.Text(tut.World).Contains("more units (0 so far)"),"The delivery goal counts from when it began: "+Tutorial.Text(tut.World));
+        // A busy company gets a bigger goal and a bigger reward: about ten minutes of income for three minutes' worth.
+        var busy=New();busy.World.tutorialStep=e0;for(int i=0;i<60;i++)busy.World.ledger.Add(new LedgerEntry{tick=-i*20,income=2000});
+        Tutorial.Advance(busy.World);Assert(busy.World.goalTarget-busy.World.goalFrom==1200000&&busy.World.goalReward==360000,"A $120,000/min company earns $1,200,000 for $360,000: "+(busy.World.goalTarget-busy.World.goalFrom)+" for "+busy.World.goalReward);
+        var towns=New();towns.World.tutorialStep=e0+1;towns.World.tramLines.Add(new TramLineState());Tutorial.Advance(towns.World);long people=Tutorial.Progress(towns.World,Tutorial.Endless.Residents);
+        Assert(towns.World.tutorialStep==e0+1&&towns.World.goalTarget==people+500,"A town goal asks for 10% more residents, at least 500: "+towns.World.goalTarget+" from "+people);
+        Assert(Tutorial.Text(towns.World).Contains("residents ("+people.ToString("N0")+" now)"),"The town goal shows the towns' total: "+Tutorial.Text(towns.World));
+        Assert(Math.Abs(Tutorial.Fraction(towns.World))<1e-6,"A goal just begun shows no progress");towns.World.goalFrom-=250;Assert(Math.Abs(Tutorial.Fraction(towns.World)-1/3f)<1e-3,"Progress is the share of the way from start to target: "+Tutorial.Fraction(towns.World));
+        var bar=New();Assert(Tutorial.Fraction(bar.World)==-1,"A guided step has no progress bar");bar.World.tutorialStep=6;bar.World.delivered=Tutorial.DeliveryGoal/2;Assert(Math.Abs(Tutorial.Fraction(bar.World)-.5f)<1e-6,"The first goal fills with deliveries");bar.World.tutorialStep=12;Assert(Math.Abs(Tutorial.Fraction(bar.World)-420f/1200)<1e-4,"The Small Town goal fills with the biggest town's residents: "+Tutorial.Fraction(bar.World));bar.World.tutorialStep=14;bar.World.money=Tutorial.BankGoal*3;Assert(Tutorial.Fraction(bar.World)==1,"Progress never passes full");
+        // A town goal whose towns lose their trains is passed by rather than held forever.
+        towns.World.tramLines.Clear();Tutorial.Advance(towns.World);Assert(towns.World.tutorialStep==e0+2&&Tutorial.Kind(towns.World.tutorialStep)==Tutorial.Endless.Deliver,"A town goal with no town served moves on: step "+towns.World.tutorialStep);
+        Assert(Tutorial.Text(towns.World).Contains("more units"),"and shows the next goal at once: "+Tutorial.Text(towns.World));
+        // A savings goal never asks for more than money can hold.
+        var capped=New();capped.World.tutorialStep=e0+3;capped.World.money=int.MaxValue-10;for(int i=0;i<60;i++)capped.World.ledger.Add(new LedgerEntry{tick=-i*20,income=100000});Tutorial.Advance(capped.World);
+        Assert(capped.World.goalTarget==int.MaxValue,"A savings goal near the cap targets the cap: "+capped.World.goalTarget);EconomyService.Credit(capped.World,1000,true);int cappedPaid=Tutorial.Advance(capped.World);Assert(cappedPaid>0||capped.World.tutorialStep==e0+4,"and money at the cap meets it");
+        for(int k=0;k<8;k++){var any=New();any.World.tutorialStep=e0+k;any.World.tramLines.Add(new TramLineState());Assert(Tutorial.Text(any.World)!=null&&any.World.goalTarget>0,"Every endless goal has a text and a target");}
+        // A goal that asks for one particular thing is passed by, without its reward, once it has waited long enough.
+        {var wait=New();wait.World.tutorialStep=15;wait.World.tick=5000;int waitMoney=wait.World.money;Tutorial.Advance(wait.World);Assert(wait.World.goalFrom==5000,"A fixed goal's clock starts when it is first seen");
+         wait.World.tick+=Tutorial.Patience-1;Tutorial.Advance(wait.World);Assert(wait.World.tutorialStep==15,"It waits its patience out");
+         wait.World.tick++;Tutorial.Advance(wait.World);Assert(wait.World.tutorialStep==16&&wait.World.money==waitMoney&&wait.World.goalFrom==wait.World.tick,"then moves on with no reward, and the next goal's clock starts");Assert(Tutorial.Name(15)=="Upgrade a station"&&Tutorial.Name(7)=="Carry passengers","Passed goals are named");
+         wait.World.tutorialStep=Tutorial.BankStep;wait.World.goalFrom=1;wait.World.tick+=10*Tutorial.Patience;Tutorial.Advance(wait.World);Assert(wait.World.tutorialStep==Tutorial.BankStep,"A savings goal always waits");}
+        // A save that finished the nine goals before endless goals existed picks them up; a fresh demo does not.
+        var showcase=New();showcase.World.demo=true;showcase.World.tutorialStep=0;showcase.World.delivered=Tutorial.FreightGoal;Tutorial.Advance(showcase.World);Assert(showcase.World.tutorialStep==0,"The demo never starts goals");
+        var old=New();old.World.tutorialStep=0;Tutorial.Advance(old.World);Assert(old.World.tutorialStep==0,"A save at step 0 with few deliveries keeps its goals off");
+        old.World.delivered=Tutorial.FreightGoal;Tutorial.Advance(old.World);Assert(old.World.tutorialStep==e0,"A finished save picks up the endless goals");
+        // Money is an int: a credit that would overflow stops at the cap instead of turning negative.
+        var rich=New();rich.World.money=int.MaxValue-5;EconomyService.Credit(rich.World,1000,true);Assert(rich.World.money==int.MaxValue,"Money stops at the cap: "+rich.World.money);
         // AUTO ROUTE: a quote changes nothing; building it lays the whole line and the train delivers by itself.
         var auto=New();int autoMoney=auto.World.money;Assert(AutoRoute.Targets(auto.World,auto.Cargo.Producer(1)).Exists(p=>p.id==2)&&!AutoRoute.Plan(auto,1,4).valid,"Auto route offers only places that use the cargo");
+        {var mine=auto.Cargo.Producer(1);var near=AutoRoute.Targets(auto.World,mine);Assert(near.Count>1&&AutoRoute.LoadPay(auto.Balance,mine,near[0])<AutoRoute.LoadPay(auto.Balance,mine,near[near.Count-1])&&AutoRoute.LoadPay(auto.Balance,mine,near[0])==auto.Balance.Capacity(0,TrainCatalog.DefaultWagons(0))*auto.Balance.CargoRate(Cargo.Coal)*mine.cell.Distance(near[0].cell),"A load pays more to a farther target: "+AutoRoute.LoadPay(auto.Balance,mine,near[0]));}
         var quote=AutoRoute.Plan(auto,1,2);Assert(quote.valid&&quote.cost>0&&auto.World.money==autoMoney&&auto.World.stations.Count==0&&auto.World.tracks.Count==0&&auto.World.trains.Count==0,"Auto route quote prices the line without building: "+quote.reason);
         OK(AutoRoute.Build(auto,1,2));Assert(auto.World.stations.Count==2&&auto.World.trains.Count==1&&auto.World.trains[0].a!=0&&auto.World.money==autoMoney-quote.cost,"Auto route builds two stations, track and a running train for its quote");
         for(int i=0;i<3600;i++)auto.Step();Assert(auto.World.delivered>0,"The auto-built coal line delivers");
+        // The advisor names goods piling up where no train collects them, then a line that cannot keep up, each once.
+        {var adv=New();int Pl(string n)=>adv.World.producers.Find(p=>p.name==n).id;var tips=new HashSet<int>();Assert(Advisor.Tip(adv.World,adv.Balance,tips)==null,"Nothing to advise in a new game");
+         OK(AutoRoute.Build(adv,Pl("Pinewood Forest"),Pl("Westwood Sawmill")));adv.Cargo.Producer(Pl("Westwood Sawmill")).inventory=Advisor.Stranded;
+         string tip=Advisor.Tip(adv.World,adv.Balance,tips);Assert(tip!=null&&tip.StartsWith("Westwood Sawmill has 60 goods waiting")&&tip.Contains("AUTO ROUTE"),"Goods stranded at a station get a tip: "+tip);
+         Assert(Advisor.Tip(adv.World,adv.Balance,tips)==null,"Each tip comes once");
+         var wood=adv.World.trains[0];adv.Cargo.Producer(Pl("Pinewood Forest")).inventory=2*adv.Balance.Capacity(wood);tip=Advisor.Tip(adv.World,adv.Balance,tips);
+         Assert(tip!=null&&tip.StartsWith("Train #"+wood.number+" can't keep up")&&tip.Contains("WAGONS"),"A backlog on a running line suggests wagons: "+tip);
+         OK(AutoRoute.Build(adv,Pl("Westwood Sawmill"),Pl("Willowbrook")));adv.Cargo.Producer(Pl("Pinewood Forest")).inventory=0;tip=Advisor.Tip(adv.World,adv.Balance,new HashSet<int>());Assert(tip==null||!tip.StartsWith("Westwood Sawmill has"),"A served sawmill gets no stranded-goods tip: "+tip);
+         adv.World.tutorialStep=11;adv.World.money=Advisor.LineMoney;var flush=new HashSet<int>();adv.Cargo.Producer(Pl("Westwood Sawmill")).inventory=0;tip=Advisor.Tip(adv.World,adv.Balance,flush);
+         Assert(tip!=null&&tip.StartsWith("You have $60,000")&&tip.Contains("AUTO ROUTE suggests Willowbrook → Oakridge"),"Money for a line names the next good one: "+tip);Assert(Advisor.Tip(adv.World,adv.Balance,flush)==null,"Once per line");
+         adv.World.tutorialStep=Tutorial.BankStep;Assert(Advisor.Tip(adv.World,adv.Balance,new HashSet<int>())==null,"No spending tip while the goal is to save");
+         var loser=adv.World.trains[0];for(int m=0;m<12;m++)loser.accounts.Record(adv.World.tick-m*1200,0,adv.Balance.RunningCost(loser));tip=Advisor.Tip(adv.World,adv.Balance,new HashSet<int>(),out var at);
+         Assert(tip!=null&&tip.StartsWith("Train #"+loser.number+" lost $")&&at!=null,"A train that costs more than it earns over a year gets a tip: "+tip);}
+        {var poor=New();poor.World.money=1000;for(int i=0;i<60;i++)poor.World.ledger.Add(new LedgerEntry{tick=-i*20,income=100});var dear=AutoRoute.Plan(poor,4,5);
+         Assert(!dear.valid&&dear.cost>poor.World.money&&dear.reason.Contains("At your income, that is about "+((dear.cost-1000+5999)/6000)+" game minute"),"An unaffordable line says how long until it is affordable: "+dear.reason);
+         poor.World.ledger.Clear();Assert(!AutoRoute.Plan(poor,4,5).reason.Contains("income"),"and says nothing of it when nothing is earned");}
+        // Achievements come straight from the world: none in a new game, the first delivery once a train pays.
+        {var badge=New();Assert(Badges.Count(badge.World,0)==0,"A new game has no achievements");Coal(badge);for(int i=0;i<1200;i++)badge.Step();
+         Assert(Badges.Earned(badge.World,0,0)&&!Badges.Earned(badge.World,1,0)&&Badges.Count(badge.World,7)==2,"The first delivery is earned, and a 7-day streak counts: "+Badges.Count(badge.World,7));
+         badge.World.tutorialStep=Tutorial.FirstGoal+25;Assert(Badges.Earned(badge.World,14,0)&&Badges.Earned(badge.World,15,0)&&!Badges.Earned(badge.World,16,0),"25 goals met earns the 10 and 25 badges");badge.World.cities[0].level=CityLevel.City;Assert(Badges.Earned(badge.World,7,0)&&Badges.Earned(badge.World,8,0)&&!Badges.Earned(badge.World,9,0),"A City earns the Small Town and City badges, not Large City");}
+        // Booms: a place a running train delivers to pays double for a few minutes, then quiet until the next one is due.
+        {var boom=New();Assert(Booms.Start(boom.World,0)==null&&!Booms.Active(boom.World),"No boom without a running train");var bl=Coal(boom);
+         Assert(!Booms.Due(boom.World),"The first boom waits out the game's opening minutes");var place=Booms.Start(boom.World,1);
+         Assert(place!=null&&place.id==2&&Booms.Active(boom.World),"A boom lands where a train delivers (the power station), not at the mine: "+place?.name);
+         var twin=New();Coal(twin);long boomPaid=0,plainPaid=0;
+         for(int i=0;i<Booms.Ticks;i++){long b0=boom.World.totalIncome,p0=twin.World.totalIncome;boom.Step();twin.Step();boomPaid+=boom.World.totalIncome-b0;plainPaid+=twin.World.totalIncome-p0;}
+         Assert(plainPaid>0&&boomPaid==2*plainPaid,"Deliveries there pay double while it lasts: "+boomPaid+" vs "+plainPaid);
+         Assert(!Booms.Active(boom.World)&&!Booms.Due(boom.World),"It ends, then the quiet spell begins");
+         for(int i=0;i<Booms.Gap;i++)boom.Step();Assert(Booms.Due(boom.World),"The next boom is due after the gap");
+         // Requests: two loads of a train's cargo where it delivers, in time, pay a bonus; late ones pay nothing and clear.
+         Assert(Booms.Settle(boom.World)==0,"No request, nothing to settle");var ask=Booms.Request(boom.World,boom.Balance,1,9000);var asked=boom.World.trains[0];
+         Assert(ask!=null&&ask.id==2&&boom.World.requestCargo==(int)Cargo.Coal&&boom.World.requestUnits>=10&&boom.World.requestUnits%10==0&&Booms.RequestActive(boom.World)&&!Booms.Due(boom.World),"A request asks for coal at the power station, in tens: "+boom.World.requestUnits);
+         long askMoney=boom.World.money;int settled=0;for(int i=0;i<Booms.RequestTicks&&settled==0;i++){boom.Step();settled=Booms.Settle(boom.World);}
+         Assert(settled==9000&&boom.World.requestProducer==0,"Deliveries there meet it and it pays its reward: "+settled+" with "+boom.World.requestDone+"/"+boom.World.requestUnits);
+         Assert(boom.World.requestsMet==1,"A met request is counted");
+         // Fair requests: every AUTO ROUTE line of a grown network can meet the request it would be given, untouched.
+         {var fair=New();int Fp(string n)=>fair.World.producers.Find(p=>p.name==n).id;fair.World.money=2000000;foreach(var (f,t) in new[]{("Pinecrest Mine","Westvale Power"),("Willowbrook","Oakridge"),("Eastbank Oil Wells","Riverside Refinery"),("Highland Iron Mine","Oakridge Steel Mill")})OK(AutoRoute.Build(fair,Fp(f),Fp(t)));
+          for(int i=0;i<6000;i++)fair.Step();int met=0,tried=0;
+          for(int k=0;k<4;k++){var copy=new GameSession(bsCopy(fair.World),fair.Balance);var at=Booms.Request(copy.World,copy.Balance,k,1000);if(at==null)continue;tried++;int got=0;for(int i=0;i<Booms.RequestTicks&&got==0;i++){copy.Step();got=Booms.Settle(copy.World);}if(got>0)met++;else Console.WriteLine($"Request at {at.name} missed: {copy.World.requestDone}/{copy.World.requestUnits}");}
+          Assert(tried>0&&met==tried,$"Requests are sized so a line can meet them: {met} of {tried}");}
+         Assert(!Booms.Due(boom.World),"A quiet spell follows a request");
+         {var broken=New();Coal(broken);broken.World.trains[0].path.Clear();broken.World.trains[0].state=ServiceState.InvalidRoute;Assert(Booms.Request(broken.World,broken.Balance,0,1000)==null&&Booms.Start(broken.World,0)==null,"A train with a broken route carries no event");}
+         Booms.Request(boom.World,boom.Balance,1,9000);boom.World.requestUnits=100000;for(int i=0;i<Booms.RequestTicks;i++)boom.Step();int missed=Booms.Settle(boom.World);
+         Assert(missed==-1&&boom.World.requestProducer==0,"An out-of-time request pays nothing and clears");
+         Assert(boom.World.requestsMet==1,"A missed one is not");boom.World.requestsMet=5;Assert(Badges.Earned(boom.World,17,0)&&!Badges.Earned(boom.World,18,0),"Five met requests earn their achievement");
+         boom.World.requestProducer=2;boom.World.requestCargo=(int)Cargo.Coal;boom.World.requestUnits=40;boom.World.requestDone=12;boom.World.requestReward=777;boom.World.requestUntil=boom.World.tick+50;
+         var bsaves=new SaveService(Path.GetTempPath(),new Codec(),boom.Balance);boom.World.boomProducer=2;boom.World.boomUntil=boom.World.tick+100;boom.World.goalFrom=7;boom.World.goalTarget=9000000000L;boom.World.goalReward=12345;
+         var back=bsaves.RestoreSnapshot(bsaves.CaptureSnapshot(boom.World));Assert(back.boomProducer==2&&back.boomUntil==boom.World.boomUntil&&back.goalFrom==7&&back.goalTarget==9000000000L&&back.goalReward==12345&&back.requestDone==12&&back.requestReward==777&&back.requestUntil==boom.World.requestUntil&&back.requestsMet==5,"Booms, requests and endless goals survive a save");}
         // Places nobody serves hold a couple of trainloads, so a line built late does not open with a windfall.
         var unserved=New();for(int i=0;i<24000;i++)unserved.Cargo.Step();Assert(unserved.Cargo.Producer(1).inventory==CargoService.UnservedStock&&unserved.Cargo.Producer(4).inventory==CargoService.UnservedStock,"Unserved stock stops at "+CargoService.UnservedStock+": mine "+unserved.Cargo.Producer(1).inventory+", town "+unserved.Cargo.Producer(4).inventory);
         Assert(auto.World.stations.Exists(st=>st.producerId==1)&&AutoRoute.Plan(unserved,1,2).valid,"A served mine keeps its full storage and idle places can still be connected");
@@ -1005,7 +1094,16 @@ partial class Program
         OK(AutoRoute.Build(auto,Place("Westwood Sawmill"),Place("Willowbrook")));
         Assert(Tutorial.Advance(auto.World)==Tutorial.Reward(6)&&auto.World.tutorialStep==7,"A line goal waits for its first delivery, not the purchase: step "+auto.World.tutorialStep);
         int goalPay=0;for(int i=0;i<9600;i++){auto.Step();if(i%20==0)goalPay+=Tutorial.Advance(auto.World);}
+        {var both=New();both.World.tutorialStep=Tutorial.FirstGoal;both.World.delivered=Tutorial.FreightGoal;int bothPaid=Tutorial.Advance(both.World,out int bothMet);Assert(bothMet==1&&bothPaid==Tutorial.Reward(Tutorial.FirstGoal),"One goal met counts one: "+bothMet);
+         both.World.tutorialStep=13;both.World.money=Tutorial.BankGoal;bothPaid=Tutorial.Advance(both.World,out bothMet);Assert(bothMet==2&&bothPaid==Tutorial.Reward(13)+Tutorial.Reward(Tutorial.BankStep)&&both.World.tutorialStep==15,"Two goals met at once count two: "+bothMet);}
         Assert(auto.World.tutorialStep==10&&goalPay==Tutorial.Reward(7)+Tutorial.Reward(8)+Tutorial.Reward(9),"AUTO ROUTE lines deliver passengers, wood and goods for goals 2-4: paid "+goalPay+" at step "+auto.World.tutorialStep);
+        {EconomyService.Recent(auto.World,out int fourIncome,out int fourCost);Console.WriteLine($"Four AUTO ROUTE lines earn ${fourIncome:N0} and cost ${fourCost:N0} a minute");}
+        // Later goals offer the next good line until the map or the limits run out; every one of them builds.
+        Assert(!Tutorial.Suggested(auto.World,out _,out _),"Light rail's goal offers no railway line");
+        auto.World.tutorialStep=11;int suggested=0;var built=new List<string>();
+        while(Tutorial.Suggested(auto.World,out string nf,out string nt)&&suggested<20){auto.World.money=Math.Max(auto.World.money,2000000);var np=AutoRoute.Plan(auto,Place(nf),Place(nt));Assert(np.valid,$"Suggested line {nf} → {nt} builds: {np.reason}");OK(AutoRoute.Build(auto,Place(nf),Place(nt)));built.Add(nf+" → "+nt);suggested++;}
+        Assert(suggested>=6&&suggested<20,"Later goals suggest several lines, then stop: "+suggested);
+        Console.WriteLine($"Suggested lines after the goals: {string.Join(", ",built)}; then {auto.World.trains.Count} trains, {auto.World.stations.Count} stations");
         var autoWatch=System.Diagnostics.Stopwatch.StartNew();var far=AutoRoute.Plan(New(),Place("Lakewood"),Place("Frostford"));autoWatch.Stop();
         Console.WriteLine($"Auto route Lakewood → Frostford: {(far.valid?"$"+far.cost.ToString("N0"):far.reason)} planned in {autoWatch.ElapsedMilliseconds} ms");
         // Milestone 5 acceptance: invalid station placements and route assignments are refused without side effects.

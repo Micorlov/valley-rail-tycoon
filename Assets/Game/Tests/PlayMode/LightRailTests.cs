@@ -60,6 +60,34 @@ namespace ValleyRail.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheLightRailGoalCanBeSkippedOnlyWithNowhereToGo()
+        {
+            yield return Setup();
+            app.Game.World.tutorialStep = Tutorial.LightRailGoal;
+            app.ChooseTool(ToolMode.LightRail);
+            yield return null;
+            Assert.That(Find("SKIP THIS GOAL"), Is.Null, "a venue a line can reach: no way round the goal");
+            Assert.That(Find("OAKRIDGE STADIUM").transform.GetSiblingIndex(), Is.LessThan(Find("EASTFELL SKI RESORT").transform.GetSiblingIndex()), "the reachable venue comes first");
+            var removed = app.Game.Build.Bulldoze(new Cell(48, 46));
+            Assert.That(removed.ok, removed.message);
+            app.World.Refresh();
+            app.ChooseTool(ToolMode.Browse);
+            app.ChooseTool(ToolMode.LightRail);
+            yield return null;
+            var skip = Find("SKIP THIS GOAL");
+            Assert.That(skip, Is.Not.Null, "with no town station near any venue, the goal can be passed by");
+            Assert.That(skip.transform.GetSiblingIndex(), Is.LessThan(Find("EASTFELL SKI RESORT").transform.GetSiblingIndex()), "offered first, before the venues");
+            int money = app.Game.World.money;
+            skip.onClick.Invoke();
+            yield return null;
+            Assert.That(app.Game.World.tutorialStep, Is.EqualTo(Tutorial.LightRailGoal + 1), "on to the next goal");
+            Assert.That(app.Game.World.money, Is.EqualTo(money), "with no reward");
+            Assert.That(app.Mode, Is.EqualTo(ToolMode.Browse), "and the light rail tool is put away");
+            Assert.That(app.Notice, Does.StartWith("Goal skipped."));
+            Assert.That(app.Game.World.goalFrom, Is.EqualTo(0).Or.EqualTo(app.Game.World.tick), "and the next goal's clock starts afresh");
+            LogAssert.NoUnexpectedReceived();
+        }
+        [UnityTest]
         public IEnumerator TheTrayPlansAndBuildsALineAndTramsRunOnIt()
         {
             yield return Setup();
